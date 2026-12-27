@@ -17,7 +17,8 @@ const chapters=lectures.flatMap((lecture)=>lecture.chapters.map((chapter)=>({...
 const byId=items=>Object.fromEntries(items.map(item=>[item.id,item]));
 const chapterMap=byId(chapters),lectureMap=byId(lectures),cardMap=byId(flashcards),questionMap=byId(questions);
 const renderedChapters=Object.fromEntries(chapters.map(chapter=>[chapter.id,formatMarkdown(chapter.content)]));
-const sources=["Final","Midterm","Mock","Custom"];
+const sources=["Final","Midterm","Mock"];
+const sourceLabel=source=>({Final:"Final · Version 0",Midterm:"Midterm",Mock:"Тренировочные (AI)"})[source]||source||"Вопрос";
 const app=$("#app"), main=$("#main"), html=document.documentElement;
 const ui={librarySearch:"",libraryFilter:"all",practiceSource:"all",practiceMode:"all",modal:null,restoreFocus:null,search:"",materialSearch:""};
 const labels={dashboard:"Обзор",library:"Библиотека",chapter:"Библиотека",flashcards:"Карточки",cards:"Карточки",practice:"Практика",quiz:"Мини-квиз",exam:"Экзамен",result:"Результаты",materials:"Материалы"};
@@ -71,7 +72,7 @@ function chapterStatus(chapter){
   if(val("readChapters",chapter.id)===true)return '<span class="status-pill blue-soft">Прочитано</span>';
   return '<span class="status-pill"><span class="status-dot"></span>Не начато</span>';
 }
-function practiceDemoNotice(){return '<div class="demo-notice"><span>Пока только демонстрационные вопросы.</span><span>Конспекты и карточки уже перенесены из исходного чата; экзаменационный банк будет добавлен отдельно.</span></div>';}
+function examBankNotice(){return '<div class="demo-notice"><span>Оригинальные варианты и тренировочные вопросы.</span><span>Ключ к Final Version 0 составлен по материалам курса; официального ключа нет. Midterm перенесён из предыдущего разбора. Mock — задания для подготовки.</span></div>';}
 function demoNotice(){return DEMO_CONTENT?'<div class="demo-notice"><span>Демонстрационные данные</span><span>Реальные материалы курса добавим на следующих этапах.</span></div>':"";}
 function renderDashboard(){
   const stats=stateStats(),last=val("settings","lastLocation"),drafts=allActiveDrafts(store.state).filter(d=>validDraft(d)&&!d.done);
@@ -215,8 +216,8 @@ function practicePool(mode,source){
 }
 function renderPractice(){
   const modes=[["all","Все вопросы","Случайная последовательность для закрепления знаний.","practice","accent-soft"],["errors","Работа над ошибками","Повтори вопросы, где последний ответ был неверным.","error","warning-soft"],["bookmarks","Закладки","Сохрани сложные вопросы и возвращайся к ним.","bookmark","blue-soft"]];
-  return pageHeading("Практика","Отвечай на вопросы с подробным разбором каждого варианта.")+practiceDemoNotice()+
-    '<div class="toolbar"><label for="practice-source" class="caption">Источник</label><select id="practice-source" class="filter-control" style="width:auto"><option value="all">Все источники</option>'+sources.map(source=>'<option value="'+source+'">'+source+'</option>').join("")+'</select></div><div class="deck-grid" id="practice-modes">'+renderPracticeModes(modes)+'</div>'+
+  return pageHeading("Практика","Отвечай на вопросы с подробным разбором каждого варианта.")+
+    '<div class="toolbar"><label for="practice-source" class="caption">Источник</label><select id="practice-source" class="filter-control" style="width:auto"><option value="all">Все источники</option>'+sources.map(source=>'<option value="'+source+'"'+(source===ui.practiceSource?' selected':'')+'>'+E(sourceLabel(source))+'</option>').join("")+'</select></div><div class="deck-grid" id="practice-modes">'+renderPracticeModes(modes)+'</div>'+
     '<section class="section-block"><div class="section-header"><h2>По главам</h2></div><div class="lecture-list">'+chapters.map(c=>'<article class="card row-card"><div><h3>'+E(c.title)+'</h3><p class="caption">'+questions.filter(q=>q.chapterId===c.id).length+' вопросов</p></div>'+button("Мини-квиз","start-quiz",c.id,"button-secondary",{disabled:!questions.some(q=>q.chapterId===c.id)})+'</article>').join("")+'</div></section>';
 }
 function renderPracticeModes(modes=[["all","Все вопросы","Случайная последовательность для закрепления знаний.","practice","accent-soft"],["errors","Работа над ошибками","Повтори вопросы, где последний ответ был неверным.","error","warning-soft"],["bookmarks","Закладки","Сохрани сложные вопросы и возвращайся к ним.","bookmark","blue-soft"]]){
@@ -225,13 +226,15 @@ function renderPracticeModes(modes=[["all","Все вопросы","Случай
     return '<article class="card deck-card"><span class="feature-icon '+style+'">'+icon(ico)+'</span><h2>'+title+'</h2><p class="muted">'+desc+'</p><div class="deck-footer"><span class="caption">'+n+' вопросов</span>'+button(validDraft(old)?"Продолжить →":"Начать →","start-practice",context,"button-primary",{disabled:!n&&!validDraft(old)})+'</div></article>';
   }).join("");
 }
-function examPool(mode){return mode==="mixed"?questions:questions.filter(q=>q.source===(mode==="final"?"Final":"Midterm"));}
+const examSources={final:"Final",midterm:"Midterm",mock:"Mock"};
+function examPool(mode){return mode==="mixed"?questions:questions.filter(q=>q.source===examSources[mode]);}
+function examLimit(mode){return mode==="mixed"||mode==="mock"?40:Infinity;}
 function renderExam(){
-  const modes=[["final","Final Exam","Все вопросы с источником Final."],["midterm","Midterm","Все вопросы с источником Midterm."],["mixed","Смешанная тренировка","До 20 случайных вопросов из разных источников."]];
+  const modes=[["final","Final · Version 0","20 оригинальных вопросов в исходном порядке."],["midterm","Midterm","20 вопросов из сохранённого варианта мидки."],["mock","Mock Exam","40 случайных тренировочных вопросов."],["mixed","Смешанная тренировка","40 случайных вопросов из всех источников."]];
   const history=Object.values(store.state.attempts).map(r=>r.v).filter(a=>validAttempt(a)&&a.kind==="exam").sort((a,b)=>b.submittedAt-a.submittedAt);
-  return pageHeading("Пробный экзамен","Ответы проверяются только после сдачи. Один балл за точное совпадение.")+practiceDemoNotice()+
+  return pageHeading("Пробный экзамен","Ответы проверяются только после сдачи. Один балл за точное совпадение.")+examBankNotice()+
     '<div class="deck-grid">'+modes.map(([key,title,desc])=>{
-      const n=key==="mixed"?Math.min(20,examPool(key).length):examPool(key).length,old=latestDraft(store.state,"exam",key),has=validDraft(old);
+      const n=Math.min(examLimit(key),examPool(key).length),old=latestDraft(store.state,"exam",key),has=validDraft(old);
       return '<article class="card deck-card"><span class="feature-icon blue-soft">'+icon("exam")+'</span><h2>'+title+'</h2><p class="muted">'+desc+'</p><div class="deck-footer"><span class="caption">'+n+' вопросов</span>'+button(has?"Продолжить →":"Начать →","start-exam",key,"button-primary",{disabled:!n&&!has})+'</div>'+(has?button("Новая попытка","new-exam",key,"button-secondary button-sm"):"")+'</article>';
     }).join("")+'</div><section class="section-block"><div class="section-header"><h2>История попыток</h2></div>'+(history.length?'<div class="lecture-list">'+history.map(a=>'<article class="card row-card"><div><h3>'+E(a.name||"Экзамен")+'</h3><p class="caption">'+E(dateLabel(a.submittedAt))+'</p></div><div class="row-end"><strong class="score-number">'+E(a.score?.correct??0)+' / '+E(a.score?.total??a.order?.length??0)+'</strong>'+link("Разобрать",routeURL("result",a.id),"button-secondary button-sm")+'</div></article>').join("")+'</div>':empty("Пока нет сданных экзаменов","Результаты и разбор появятся здесь после первой попытки."))+'</section>';
 }
@@ -244,9 +247,9 @@ function startQuestion(kind,context,force=false){
     if(context.startsWith("question:")){pool=questions.filter(q=>q.id===context.slice(9));name="Разбор вопроса";}
     else {const [mode,source]=context.split(":");pool=practicePool(mode,source);name=({all:"Все вопросы",errors:"Работа над ошибками",bookmarks:"Закладки"})[mode]||"Практика";}
   }
-  if(kind==="exam"){pool=examPool(context);name=({final:"Final Exam",midterm:"Midterm",mixed:"Смешанная тренировка"})[context]||"Экзамен";if(context==="mixed")limit=20;}
+  if(kind==="exam"){pool=examPool(context);name=({final:"Final · Version 0",midterm:"Midterm",mock:"Mock Exam",mixed:"Смешанная тренировка"})[context]||"Экзамен";limit=examLimit(context);}
   if(!pool.length){toast("В этом режиме пока нет вопросов.");return;}
-  const d=makeQuestionSession(kind,context,pool,{name,limit});
+  const d=makeQuestionSession(kind,context,pool,{name,limit,preserveOrder:kind==="exam"&&(context==="final"||context==="midterm")});
   if(old&&force)store.batch([["drafts",old.id,null],["drafts",d.id,d]]);else saveDraft(d);
   resumeDraft(d);
 }
@@ -279,7 +282,7 @@ function renderQuestionSession(id,kind){
   const checkButton=!exam&&!checked?button("Проверить","question-check",id,"button-primary",{disabled:!selected.length}):"";
   const footer='<div class="toolbar between">'+button("← Назад","question-prev",id,"button-secondary",{disabled:i===0})+'<div class="toolbar">'+checkButton+(i<d.order.length-1?button("Далее →","question-next",id,"button-secondary"):button(exam?"Сдать экзамен":quiz?"Сдать квиз":"Завершить практику","question-submit",id,"button-primary"))+'</div></div>';
   return '<a class="subtle-link" href="'+routeURL(quiz?"library":kind)+'">← '+(quiz?"Библиотека":exam?"Экзамены":"Практика")+'</a>'+pageHeading(d.name||"Вопросы",exam?"Ответы скрыты до сдачи.":quiz?"Для прохождения нужно не менее 2/3 правильных ответов.":"Выбери все подходящие варианты.")+
-    '<div class="question-layout"><article class="card question-card"><div class="card-header"><div><span class="caption">Вопрос '+(i+1)+' из '+d.order.length+'</span><div class="tag">'+E(q.source||"Custom")+'</div></div>'+bookmarkButton(qid)+'</div><h2 class="question-title">'+renderInline(q.question)+'</h2><p class="muted question-instruction">Выбери подходящие варианты. Правильных ответов может быть несколько.</p><div class="question-options">'+questionOptions(q,d.optionOrders?.[qid],selected,checked)+'</div>'+feedback+(checked?button("Открыть конспект","notes",q.chapterId,"button-secondary",{disabled:!chapterMap[q.chapterId]}):"")+'<div class="question-footer">'+footer+'</div></article><aside class="card exam-sidebar"><h3>Навигатор</h3><p class="caption">'+answered+' / '+d.order.length+' отвечено</p>'+progressBar(answered,d.order.length)+questionNav(d,exam)+button(exam?"Сдать экзамен":quiz?"Сдать квиз":"Завершить","question-submit",id,"button-primary")+button("Отказаться от попытки","question-discard",id,"button-secondary button-sm")+'</aside></div>';
+    '<div class="question-layout"><article class="card question-card"><div class="card-header"><div><span class="caption">Вопрос '+(i+1)+' из '+d.order.length+'</span><div class="tag">'+E(sourceLabel(q.source)+(q.originalNumber?" · №"+q.originalNumber:""))+'</div></div>'+bookmarkButton(qid)+'</div><h2 class="question-title">'+renderInline(q.question)+'</h2><p class="muted question-instruction">Выбери подходящие варианты. Правильных ответов может быть несколько.</p><div class="question-options">'+questionOptions(q,d.optionOrders?.[qid],selected,checked)+'</div>'+feedback+(checked?button("Открыть конспект","notes",q.chapterId,"button-secondary",{disabled:!chapterMap[q.chapterId]}):"")+'<div class="question-footer">'+footer+'</div></article><aside class="card exam-sidebar"><h3>Навигатор</h3><p class="caption">'+answered+' / '+d.order.length+' отвечено</p>'+progressBar(answered,d.order.length)+questionNav(d,exam)+button(exam?"Сдать экзамен":quiz?"Сдать квиз":"Завершить","question-submit",id,"button-primary")+button("Отказаться от попытки","question-discard",id,"button-secondary button-sm")+'</aside></div>';
 }
 function updateQuestionAnswer(optionId,checked){
   const {id}=parseRoute(),d=getDraft(id);if(!d||d.kind==="cards")return;
@@ -394,7 +397,7 @@ function searchEntries(){
   for(const l of lectures)list.push({type:"Лекция",title:l.title,detail:l.description||"",text:l.title+" "+l.description,action:"search-lecture",id:l.id});
   for(const c of chapters){list.push({type:"Глава",title:c.title,detail:c.lectureTitle,text:c.title+" "+c.content,action:"search-chapter",id:c.id});for(const h of renderedChapters[c.id].headings)if(h.level>=2)list.push({type:"Термин / раздел",title:h.title,detail:c.title,text:h.title,action:"search-heading",id:c.id,heading:h.id});}
   for(const c of flashcards)list.push({type:"Карточка",title:c.question,detail:chapterMap[c.chapterId]?.title||"",text:[c.question,c.answer,c.short,c.detail,c.example,c.exam].join(" "),action:"search-card",id:c.id});
-  for(const q of questions)list.push({type:"Вопрос",title:q.question,detail:q.source||"",text:[q.question,q.explanation,...q.options.map(o=>o.text+" "+o.explanation)].join(" "),action:"search-question",id:q.id});
+  for(const q of questions)list.push({type:"Вопрос",title:q.question,detail:sourceLabel(q.source),text:[q.question,q.explanation,...q.options.map(o=>o.text+" "+o.explanation)].join(" "),action:"search-question",id:q.id});
   return list;
 }
 const searchable=searchEntries();

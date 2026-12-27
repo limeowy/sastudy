@@ -1,5 +1,5 @@
 /* Offline app shell. Network-first keeps course updates from being hidden by old cache. */
-const CACHE="sa-study-shell-v3-original";
+const CACHE="sa-study-shell-v4-exam-bank";
 const ROOT=new URL("./",self.location.href);
 const SHELL=["./","index.html","style.css","manifest.json","sw.js","js/app.js","js/model.js","js/format.js","js/sync.js","js/firebase-config.js","data/lectures.js","data/flashcards.js","data/questions.js","data/materials.js","assets/icon.svg","assets/icon-180.png","assets/icon-192.png","assets/icon-512.png","README.md"];
 self.addEventListener("install",event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL.map(path=>new URL(path,ROOT).href))).then(()=>self.skipWaiting()));});
