@@ -280,7 +280,7 @@ h3 { font-size: 16px; font-weight: 650; letter-spacing: -.016em; line-height: 1.
 .rating-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .answer-option { display: flex; gap: 10px; align-items: flex-start; padding: 13px; margin: 8px 0; border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); min-width: 0; }
 .answer-option input { accent-color: var(--accent); width: 18px; height: 18px; flex: none; margin: 3px 0 0; }
-.answer-option:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.answer-option:has(input:checked):not([data-result]) { border-color: var(--accent); background: var(--accent-soft); }
 .answer-option[data-result="correct"] { border-color: var(--success); background: var(--success-soft); }
 .answer-option[data-result="incorrect"] { border-color: var(--danger); background: var(--danger-soft); }
 .answer-explanation { color: var(--text-secondary); font-size: 13px; margin-top: 7px; }
@@ -425,6 +425,16 @@ h3 { font-size: 16px; font-weight: 650; letter-spacing: -.016em; line-height: 1.
 .answer-letter { color:var(--text-muted); flex:none; font-weight:650; }
 .answer-option[data-result="neutral"] { background:var(--surface); }
 .answer-explanation { line-height:1.5; }
+.answer-indicator { margin-left:auto; font-size:20px; font-weight:700; flex:none; line-height:1.2; }
+.answer-option[data-result="correct"] input { accent-color:var(--success); }
+.answer-option[data-result="incorrect"] input { accent-color:var(--danger); }
+.instant-feedback:not(:empty) { border-radius:var(--radius); padding:12px 14px; margin:14px 0; border:1px solid var(--border); }
+.instant-feedback .prose { margin-top:8px; }
+.instant-feedback.instant-correct { background:var(--success-soft); border-color:var(--success); }
+.instant-correct > strong { color:var(--success); }
+.instant-feedback.instant-incorrect { background:var(--danger-soft); border-color:var(--danger); color:var(--danger); }
+.instant-feedback.instant-partial { background:var(--accent-soft); border-color:var(--accent-border); color:var(--accent-text); }
+
 .bookmark-button.is-bookmarked { color:var(--accent-text); border-color:var(--accent-border); background:var(--accent-soft); }
 .bookmark-button.is-bookmarked .icon { fill:var(--accent-soft); stroke-width:2.5; }
 .question-footer { margin-top:20px; padding-top:16px; border-top:1px solid var(--border); }

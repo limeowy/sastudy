@@ -35,6 +35,9 @@ function answer(optionId,checked=true){
   const target={id:"",dataset:{answer:optionId},checked,matches:selector=>selector==="input[data-answer]"};
   for(const fn of listeners.change||[])fn({target});
 }
+function select(id,value){
+  for(const fn of listeners.change||[])fn({target:{id,value,matches:()=>false}});
+}
 function state(){return JSON.parse(localStorage.getItem("sa-study-state-v2")||"null");}
 function currentDraft(){return state().drafts[decodeURIComponent(location.hash.split("/")[2])].v;}
 const markup=()=>get("#app").innerHTML;
@@ -60,7 +63,7 @@ const quizId=currentDraft().id,count=currentDraft().order.length;
 for(let i=0;i<count;i++){
   const d=currentDraft(),q=qmap[d.order[d.index]];
   q.options.filter(o=>o.correct).forEach(o=>answer(o.id));
-  click("question-check",d.id);assert.match(markup(),/Правильный ответ/);
+  assert.match(markup(),/Правильный ответ/);
   if(i<count-1)click("question-next",d.id);
 }
 click("question-submit",quizId);
@@ -69,7 +72,13 @@ assert.equal(state().attempts[quizId].v.score.correct,count);
 assert.equal(state().drafts[quizId].v,null);
 assert.match(markup(),/Квиз пройден/);
 
-location.hash="#/exam";click("start-exam","final");
+location.hash="#/exam";
+assert.match(markup(),/Сразу после выбора/);
+assert.match(markup(),/После сдачи экзамена/);
+// Ensure the original blind exam is still available.
+select("exam-feedback","deferred");
+click("start-exam","final");
+assert.equal(currentDraft().feedbackMode,"deferred");
 const examId=currentDraft().id,examCount=currentDraft().order.length,originalOrder=[...currentDraft().order];
 location.hash="#/dashboard";click("resume",examId);assert.deepEqual(currentDraft().order,originalOrder);
 for(let i=0;i<examCount;i++){
@@ -88,10 +97,53 @@ location.hash="#/exam";assert.match(markup(),/История попыток/);as
 location.hash="#/practice";assert.match(markup(),/Работа над ошибками/);
 click("start-practice","errors:all");
 const practice=currentDraft(),wrong=qmap[practice.order[0]];
-wrong.options.filter(o=>o.correct).forEach(o=>answer(o.id));
-click("question-check",practice.id);
-assert.equal(state().questionResults[wrong.id].v.correct,true);
+const incorrectOption=wrong.options.find(o=>!o.correct);
+const correctOptions=wrong.options.filter(o=>o.correct);
+answer(incorrectOption.id);
+assert.match(markup(),/data-result="incorrect"/);
+assert.match(markup(),/Есть неверный вариант/);
+assert.equal((markup().match(/answer-explanation/g)||[]).length,1);
+answer(incorrectOption.id,false);
+assert.doesNotMatch(markup(),/data-result="incorrect"/);
+answer(correctOptions[0].id);
+assert.match(markup(),/data-result="correct"/);
+if(correctOptions.length>1)assert.match(markup(),/выбраны не все правильные варианты/);
+correctOptions.slice(1).forEach(o=>answer(o.id));
+assert.match(markup(),/Правильный ответ/);
+assert.match(markup(),/Завершить тест/);
 click("bookmark",wrong.id);assert.equal(state().bookmarks[wrong.id].v,true);
+click("question-submit",practice.id);
+assert.equal(state().questionResults[wrong.id].v.correct,true);
+assert.equal(state().attempts[practice.id].v.score.correct,1);
+assert.equal(state().attempts[practice.id].v.kind,"practice");
+assert.match(location.hash,/#\/result\//);
+assert.match(markup(),/1 \/ 1 баллов/);
+assert.match(markup(),/К практике/);
+location.hash="#/practice";
+assert.match(markup(),/История попыток/);
+assert.match(markup(),/Разобрать/);
+
+// Instant exam mode preserves multi-answer feedback and produces normal statistics.
+location.hash="#/exam";
+select("exam-feedback","instant");
+click("start-exam","final");
+const live=currentDraft(),liveQuestion=qmap[live.order[0]],liveCorrect=liveQuestion.options.filter(o=>o.correct);
+assert.equal(live.feedbackMode,"instant");
+assert.doesNotMatch(markup(),/answer-explanation/);
+answer(liveCorrect[0].id);
+assert.match(markup(),/выбраны не все правильные варианты/);
+assert.equal((markup().match(/answer-explanation/g)||[]).length,1);
+liveCorrect.slice(1).forEach(o=>answer(o.id));
+assert.match(markup(),/Правильный ответ/);
+click("question-next",live.id);
+answer(qmap[live.order[1]].options.find(o=>!o.correct).id);
+assert.match(markup(),/Есть неверный вариант/);
+click("question-submit",live.id);
+assert.equal(state().attempts[live.id].v.score.correct,1);
+assert.equal(state().attempts[live.id].v.score.answered,2);
+assert.equal(state().attempts[live.id].v.score.total,20);
+assert.match(markup(),/1 \/ 20 баллов/);
+assert.match(markup(),/Ошибок: 1 · Пропущено: 18/);
 location.hash="#/materials";assert.match(markup(),/Руководство по SA Study/);
 for(const fn of listeners.keydown||[])fn({metaKey:true,ctrlKey:false,key:"k",preventDefault(){}});
 assert.match(get("#modal-root").innerHTML,/Поиск по курсу/);

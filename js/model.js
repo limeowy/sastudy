@@ -101,9 +101,9 @@ export function newId(prefix="id") {
   const random=globalThis.crypto?.randomUUID?.() || (Math.random().toString(36).slice(2)+Date.now().toString(36));
   return prefix+"-"+random;
 }
-export function makeQuestionSession(kind,context,questions,{limit=Infinity,rng=Math.random,id=newId(kind),name=context,preserveOrder=false}={}) {
+export function makeQuestionSession(kind,context,questions,{limit=Infinity,rng=Math.random,id=newId(kind),name=context,preserveOrder=false,feedbackMode=kind==="exam"?"deferred":"instant"}={}) {
   const pool=(preserveOrder?questions:shuffle(questions,rng)).slice(0,limit);
-  return {id,kind,context,name,order:pool.map(q=>q.id),optionOrders:Object.fromEntries(pool.map(q=>[q.id,preserveOrder?q.options.map(o=>o.id):shuffle(q.options.map(o=>o.id),rng)])),answers:{},index:0,createdAt:Date.now()};
+  return {id,kind,context,name,feedbackMode,order:pool.map(q=>q.id),optionOrders:Object.fromEntries(pool.map(q=>[q.id,preserveOrder?q.options.map(o=>o.id):shuffle(q.options.map(o=>o.id),rng)])),answers:{},index:0,createdAt:Date.now()};
 }
 export function makeCardSession(context,cards,{rng=Math.random,id=newId("cards"),name=context}={}) {
   return {id,kind:"cards",context,name,order:cards.map(c=>c.id),index:0,flipped:false,hint:false,filter:"all",createdAt:Date.now()};
