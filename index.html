@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f8f9fc">
+  <meta name="description" content="Личная библиотека конспектов и тренажёр для подготовки к Software Architecture.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="SA Study">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
+  <link rel="stylesheet" href="style.css">
+  <title>SA Study — Software Architecture</title>
+  <script>
+    /* Runs before paint to avoid a flash of the wrong theme. */
+    (() => {
+      try {
+        const theme = localStorage.getItem("sa-theme");
+        document.documentElement.dataset.theme = theme === "dark" || (!theme && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+      } catch (_) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержимому</a>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Основная навигация">
+      <a class="brand" href="#/dashboard">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none"><path d="M16 5 27 11v12L16 29 5 23V11L16 5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m5 11 11 6 11-6M16 17v12M10.5 8 21.5 14v6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="brand-copy"><strong>SA Study</strong><small>Моё учебное пространство</small></span>
+      </a>
+      <div class="nav-group">
+        <p class="nav-label">Обучение</p>
+        <nav class="nav-list" aria-label="Разделы">
+          <a class="nav-link" href="#/dashboard" data-route="dashboard" aria-current="page">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
+            <span>Обзор</span>
+          </a>
+          <a class="nav-link" href="#/library" data-route="library">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v17H6a2 2 0 0 1-2-2.5z"/><path d="M4 17h16M8 7h8M8 11h6"/></svg><span>Библиотека</span>
+          </a>
+          <a class="nav-link" href="#/flashcards" data-route="flashcards">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="5" y="4" width="16" height="13" rx="2"/><path d="M15 20H5a2 2 0 0 1-2-2V9M11 10h4m-2-2v4"/></svg><span>Карточки</span>
+          </a>
+          <a class="nav-link" href="#/practice" data-route="practice">
+            <svg class="icon" viewBox="0 0 24 24"><path d="m4 7 2 2 4-4M4 15l2 2 4-4M13 7h7M13 15h7"/></svg><span>Практика</span>
+          </a>
+          <a class="nav-link" href="#/exam" data-route="exam">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M9 3h6m-6 0v3h6V3M7 5H5a2 2 0 0 0-2 2v13a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V7a2 2 0 0 0-2-2h-2M7 11h10M7 15h7"/></svg><span>Экзамен</span>
+          </a>
+          <a class="nav-link" href="#/materials" data-route="materials">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Материалы</span>
+          </a>
+        </nav>
+      </div>
+      <div class="sidebar-bottom">
+        <div class="course-chip">
+          <span class="course-icon" aria-hidden="true">SA</span>
+          <span><strong>Software Architecture</strong><small>Подготовка к экзамену</small></span>
+        </div>
+        <div class="divider"></div>
+        <button class="nav-link theme-control" id="theme-toggle" type="button" aria-label="Переключить тему">
+          <svg class="icon theme-icon" viewBox="0 0 24 24"><path d="M20.7 14.5A8.8 8.8 0 0 1 9.5 3.3 9 9 0 1 0 20.7 14.5Z"/></svg><span id="theme-label">Тёмная тема</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+    <div class="app-main">
+      <header class="topbar">
+        <div class="topbar-start">
+          <button class="icon-button mobile-menu" id="menu-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Открыть меню">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <span class="breadcrumb" id="breadcrumb">Обзор</span>
+        </div>
+        <div class="topbar-actions">
+          <button class="search-trigger" type="button" id="search-trigger" aria-label="Поиск по курсу" title="Поиск по курсу">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg>
+            <span>Поиск по курсу</span><kbd id="search-shortcut">⌘ K</kbd>
+          </button>
+          <button class="button button-secondary button-sm" id="account-trigger" type="button" title="Аккаунт и синхронизация">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg>
+            <span>Войти</span>
+          </button>
+        </div>
+      </header>
+      <main class="main-content" id="main" tabindex="-1">
+        <div id="app" class="page"><div class="card empty-state" role="status"><h2>Загружаем учебное пространство…</h2><p>Если страница не открывается, запусти проект через локальный HTTP-сервер.</p></div></div>
+      </main>
+    </div>
+  </div>
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+  <noscript><p class="noscript">Для работы учебных режимов включи JavaScript.</p></noscript>
+</body>
+</html>

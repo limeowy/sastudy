@@ -1,0 +1,101 @@
+/** DOM-independent smoke test for application routes and event handlers using a small stub.
+ * This checks actual rendered markup and persisted state. It is not a visual browser test.
+ */
+import assert from "node:assert/strict";
+import {questions} from "../data/questions.js";
+const qmap=Object.fromEntries(questions.map(q=>[q.id,q]));
+const listeners={};
+function listen(type,fn){(listeners[type]??=[]).push(fn);}
+class Element{
+  constructor(){this.innerHTML="";this.textContent="";this.dataset={};this.style={setProperty(){}};this.classList={toggle(){},add(){},remove(){},contains(){return false;}};this.attributes={};this.isConnected=true;this.files=[];}
+  addEventListener(){} querySelector(selector){return get(selector);} querySelectorAll(){return [];}
+  setAttribute(k,v){this.attributes[k]=v;} removeAttribute(k){delete this.attributes[k];}
+  focus(){} append(){} remove(){} scrollIntoView(){} select(){} getClientRects(){return[1];}
+}
+const nodes=new Map();
+const get=selector=>{if(!nodes.has(selector))nodes.set(selector,new Element());return nodes.get(selector);};
+const values=new Map();
+globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};
+globalThis.document={documentElement:get("html"),body:get("body"),activeElement:null,visibilityState:"visible",querySelector:get,querySelectorAll:()=>[],addEventListener:listen,createElement:()=>new Element(),getElementById:get};
+globalThis.document.documentElement.dataset.theme="light";
+globalThis.window={addEventListener:listen,scrollTo(){}};
+globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
+globalThis.requestAnimationFrame=fn=>fn();
+globalThis.confirm=()=>true;
+Object.defineProperty(globalThis,"navigator",{value:{platform:"MacIntel",onLine:true},configurable:true});
+let hash="#/dashboard";
+globalThis.location={get hash(){return hash;},set hash(value){hash=value;(listeners.hashchange||[]).forEach(fn=>fn());},protocol:"http:",hostname:"localhost"};
+const nativeTimer=globalThis.setTimeout;globalThis.setTimeout=(...args)=>{const timer=nativeTimer(...args);timer.unref?.();return timer;};
+
+function click(action,id="",heading=""){
+  const target={dataset:{action,id,heading},closest:selector=>selector==="[data-action]"?target:null};
+  for(const fn of listeners.click||[])fn({target});
+}
+function answer(optionId,checked=true){
+  const target={id:"",dataset:{answer:optionId},checked,matches:selector=>selector==="input[data-answer]"};
+  for(const fn of listeners.change||[])fn({target});
+}
+function state(){return JSON.parse(localStorage.getItem("sa-study-state-v2")||"null");}
+function currentDraft(){return state().drafts[decodeURIComponent(location.hash.split("/")[2])].v;}
+const markup=()=>get("#app").innerHTML;
+await import("../js/app.js");
+assert.match(markup(),/Software Architecture/);
+location.hash="#/library";
+assert.match(markup(),/Introduction, Architectural Thinking &amp; Modularity/);
+location.hash="#/chapter/lecture-1-notes";
+assert.match(markup(),/Что вообще такое Software Architecture/);
+assert.match(markup(),/Оглавление/);
+click("read","lecture-1-notes");assert.equal(state().readChapters["lecture-1-notes"].v,true);
+
+click("start-deck","chapter:lecture-1-notes");
+assert.match(location.hash,/#\/cards\//);assert.match(markup(),/Показать ответ/);
+const card=currentDraft().order[0];
+assert.match(markup(),/Queue/);
+click("card-flip");assert.match(markup(),/Один заказ/);
+click("card-rate","3");assert.equal(state().ratings[card].v,3);
+location.hash="#/flashcards";assert.match(markup(),/На повторение/);
+
+click("start-quiz","lecture-1-notes");
+const quizId=currentDraft().id,count=currentDraft().order.length;
+for(let i=0;i<count;i++){
+  const d=currentDraft(),q=qmap[d.order[d.index]];
+  q.options.filter(o=>o.correct).forEach(o=>answer(o.id));
+  click("question-check",d.id);assert.match(markup(),/Правильный ответ/);
+  if(i<count-1)click("question-next",d.id);
+}
+click("question-submit",quizId);
+assert.equal(state().quizPass["lecture-1-notes"].v,true);
+assert.equal(state().attempts[quizId].v.score.correct,count);
+assert.equal(state().drafts[quizId].v,null);
+assert.match(markup(),/Квиз пройден/);
+
+location.hash="#/exam";click("start-exam","final");
+const examId=currentDraft().id,examCount=currentDraft().order.length,originalOrder=[...currentDraft().order];
+location.hash="#/dashboard";click("resume",examId);assert.deepEqual(currentDraft().order,originalOrder);
+for(let i=0;i<examCount;i++){
+  const d=currentDraft(),q=qmap[d.order[d.index]];
+  if(i===0)answer(q.options.find(o=>!o.correct).id);
+  else q.options.filter(o=>o.correct).forEach(o=>answer(o.id));
+  assert.doesNotMatch(markup(),/answer-explanation/);
+  if(i<examCount-1)click("question-next",d.id);
+}
+click("question-submit",examId);
+const attempt=state().attempts[examId].v;
+assert.equal(attempt.score.correct,examCount-1);
+assert.match(markup(),/answer-explanation/);
+assert.match(markup(),/Разбор вопросов/);
+location.hash="#/exam";assert.match(markup(),/История попыток/);assert.match(markup(),/Разобрать/);
+location.hash="#/practice";assert.match(markup(),/Работа над ошибками/);
+click("start-practice","errors:all");
+const practice=currentDraft(),wrong=qmap[practice.order[0]];
+wrong.options.filter(o=>o.correct).forEach(o=>answer(o.id));
+click("question-check",practice.id);
+assert.equal(state().questionResults[wrong.id].v.correct,true);
+click("bookmark",wrong.id);assert.equal(state().bookmarks[wrong.id].v,true);
+location.hash="#/materials";assert.match(markup(),/Руководство по SA Study/);
+for(const fn of listeners.keydown||[])fn({metaKey:true,ctrlKey:false,key:"k",preventDefault(){}});
+assert.match(get("#modal-root").innerHTML,/Поиск по курсу/);
+for(const fn of listeners.input||[])fn({target:{id:"global-search",value:"quality"}});
+assert.match(get("#search-results").innerHTML,/Architecture Characteristics/);
+click("search-chapter","lecture-2-notes");assert.match(location.hash,/#\/chapter\/lecture-2-notes/);
+console.log("Application route/action smoke tests passed (stub DOM).");
