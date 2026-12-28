@@ -1,4 +1,4 @@
-import {emptyState,normalizeState,mergeStates,signature,maxClock,setRecord,clean,newId} from "./model.js";
+import {emptyState,normalizeState,mergeStates,signature,maxClock,setRecord,clean,newId} from "./model.js?v=8";
 import {FIREBASE_VERSION,readFirebaseConfig} from "./firebase-config.js";
 export const STATE_KEY="sa-study-state-v2";
 const DEVICE_KEY="sa-study-device-v2";
