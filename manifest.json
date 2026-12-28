@@ -1,7 +1,7 @@
 {
-  "name": "SA Study — Software Architecture",
+  "name": "SA Study — Учебное пространство",
   "short_name": "SA Study",
-  "description": "Личная библиотека знаний и тренажёр по Software Architecture.",
+  "description": "Личная библиотека знаний и тренажёр по Software Architecture и Analysis of Algorithms.",
   "id": "./",
   "start_url": "./#/dashboard",
   "scope": "./",

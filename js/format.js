@@ -1,3 +1,4 @@
+import {aaMathML} from "../data/aa-math.js";
 /**
  * SA Study: safe Markdown-like renderer, no runtime dependencies.
  * Public API: formatMarkdown(source), renderMarkdown(source), extractHeadings(source).
@@ -134,9 +135,17 @@ function latexToMathML(source, block = false) {
   return '<math xmlns="http://www.w3.org/1998/Math/MathML" display="' + (block ? "block" : "inline") + '" aria-label="' + escapeHTML(source) + '">' + row(body) + "</math>";
 }
 
+const originalMathCache=new Map();
 function renderMath(source, block = false) {
+  const formula=source.trim(),key=(block?"block:":"inline:")+formula;
+  let original=originalMathCache.get(key);
+  if(original===undefined&&Object.hasOwn(aaMathML,formula)){
+    const xml=aaMathML[formula].replace(/ display="(?:block|inline)"/, "").replace("<math ", '<math display="'+(block?"block":"inline")+'" ');
+    original=sanitizeXML(xml,"math");
+    originalMathCache.set(key,original);
+  }
   return '<' + (block ? 'div class="math-block"' : 'span class="math-inline"') + '>' +
-    latexToMathML(source.trim(), block) + "</" + (block ? "div" : "span") + ">";
+    (original||latexToMathML(formula, block)) + "</" + (block ? "div" : "span") + ">";
 }
 
 /** Simple highlighting which escapes every token, including comments and strings. */
@@ -207,7 +216,7 @@ export function renderInline(input = "", depth = 0) {
 const SVG_ELEMENTS = new Set(["svg","g","rect","circle","ellipse","path","line","polyline","polygon","text","tspan","title","desc","defs","marker","clipPath","linearGradient","radialGradient","stop"]);
 const SVG_ATTRIBUTES = new Set(["xmlns","viewBox","width","height","x","y","x1","x2","y1","y2","cx","cy","r","rx","ry","d","points","transform","fill","fill-opacity","stroke","stroke-width","stroke-opacity","stroke-linecap","stroke-linejoin","stroke-dasharray","stroke-dashoffset","opacity","font-size","font-family","font-weight","text-anchor","dominant-baseline","dx","dy","id","clip-path","marker-start","marker-mid","marker-end","markerWidth","markerHeight","refX","refY","orient","markerUnits","gradientUnits","gradientTransform","offset","stop-color","stop-opacity","fx","fy","preserveAspectRatio","role","aria-label"]);
 const MATH_ELEMENTS = new Set(["math","mrow","mi","mn","mo","mtext","mspace","mfrac","msqrt","mroot","msub","msup","msubsup","mover","munder","munderover","mtable","mtr","mtd","mfenced","mstyle","menclose","mpadded","mphantom","semantics","annotation"]);
-const MATH_ATTRIBUTES = new Set(["xmlns","display","mathvariant","mathsize","mathcolor","mathbackground","stretchy","fence","separator","width","height","depth","columnalign","rowalign","rowspacing","columnspacing","notation","accent","accentunder","linethickness","displaystyle","scriptlevel","open","close","separators","encoding","aria-label"]);
+const MATH_ATTRIBUTES = new Set(["xmlns","display","mathvariant","mathsize","mathcolor","mathbackground","stretchy","fence","separator","width","height","depth","columnalign","rowalign","rowspacing","columnspacing","notation","accent","accentunder","linethickness","displaystyle","scriptlevel","open","close","separators","encoding","aria-label","lspace","rspace","minsize","maxsize","largeop","movablelimits","symmetric"]);
 
 function sanitizeXML(source, type) {
   if (typeof DOMParser === "undefined" || typeof XMLSerializer === "undefined") return "";

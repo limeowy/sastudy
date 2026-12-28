@@ -573,3 +573,16 @@ h3 { font-size: 16px; font-weight: 650; letter-spacing: -.016em; line-height: 1.
   .card-session-nav .card-arrow { font-size:18px; }
   .card-session-nav .button .icon { display:none; }
 }
+
+/* Subject navigation uses the same blue accent and spacing as the section links. */
+.brand { margin-bottom: 23px; }
+.subject-switcher { display:grid; gap:5px; margin-bottom:24px; }
+.subject-link { display:flex; align-items:center; gap:10px; padding:9px 10px; border:1px solid transparent; min-height:45px; border-radius:10px; font-size:12px; font-weight:550; color:var(--text-secondary); line-height:1.25; }
+.subject-link:hover { background:var(--surface-alt); }
+.subject-link[aria-current="true"] { background:var(--accent-soft); color:var(--accent-text); border-color:var(--accent-border); font-weight:650; }
+.subject-abbr { width:29px; height:29px; display:grid; place-items:center; border-radius:7px; background:var(--surface-alt); font-size:11px; flex:none; color:var(--text-secondary); font-weight:700; }
+.subject-link[aria-current="true"] .subject-abbr { background:var(--accent); color:var(--surface); }
+
+.question-prompt { margin: 16px 0 8px; color: var(--text); }
+.question-prompt > p:first-child { font-size: 18px; font-weight: 650; line-height: 1.5; }
+.question-prompt .diagram { margin: 14px 0; }

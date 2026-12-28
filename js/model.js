@@ -101,15 +101,15 @@ export function newId(prefix="id") {
   const random=globalThis.crypto?.randomUUID?.() || (Math.random().toString(36).slice(2)+Date.now().toString(36));
   return prefix+"-"+random;
 }
-export function makeQuestionSession(kind,context,questions,{limit=Infinity,rng=Math.random,id=newId(kind),name=context,preserveOrder=false,feedbackMode=kind==="exam"?"deferred":"instant"}={}) {
+export function makeQuestionSession(kind,context,questions,{limit=Infinity,rng=Math.random,id=newId(kind),name=context,subject="sa",preserveOrder=false,preserveOptionOrder=preserveOrder,feedbackMode=kind==="exam"?"deferred":"instant"}={}) {
   const pool=(preserveOrder?questions:shuffle(questions,rng)).slice(0,limit);
-  return {id,kind,context,name,feedbackMode,order:pool.map(q=>q.id),optionOrders:Object.fromEntries(pool.map(q=>[q.id,preserveOrder?q.options.map(o=>o.id):shuffle(q.options.map(o=>o.id),rng)])),answers:{},index:0,createdAt:Date.now()};
+  return {id,kind,context,name,subject,feedbackMode,order:pool.map(q=>q.id),optionOrders:Object.fromEntries(pool.map(q=>[q.id,preserveOptionOrder?q.options.map(o=>o.id):shuffle(q.options.map(o=>o.id),rng)])),answers:{},index:0,createdAt:Date.now()};
 }
-export function makeCardSession(context,cards,{rng=Math.random,id=newId("cards"),name=context}={}) {
-  return {id,kind:"cards",context,name,order:cards.map(c=>c.id),index:0,flipped:false,hint:false,filter:"all",createdAt:Date.now()};
+export function makeCardSession(context,cards,{rng=Math.random,id=newId("cards"),name=context,subject="sa"}={}) {
+  return {id,kind:"cards",context,name,subject,order:cards.map(c=>c.id),index:0,flipped:false,hint:false,filter:"all",createdAt:Date.now()};
 }
-export function latestDraft(state,kind,context) {
-  return Object.values(state.drafts).filter(r=>r.v?.kind===kind && r.v.context===context).sort((a,b)=>b.t-a.t||b.d.localeCompare(a.d))[0]?.v || null;
+export function latestDraft(state,kind,context,subject="sa") {
+  return Object.values(state.drafts).filter(r=>r.v?.kind===kind && r.v.context===context&&(r.v.subject||"sa")===subject).sort((a,b)=>b.t-a.t||b.d.localeCompare(a.d))[0]?.v || null;
 }
 export function allActiveDrafts(state) {
   return Object.values(state.drafts).filter(r=>r.v && typeof r.v==="object").sort((a,b)=>b.t-a.t||b.d.localeCompare(a.d)).map(r=>r.v);

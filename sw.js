@@ -1,7 +1,7 @@
 /* Offline app shell. Network-first keeps course updates from being hidden by old cache. */
-const CACHE="sa-study-shell-v6-original-diagrams";
+const CACHE="sa-study-shell-v7-subjects";
 const ROOT=new URL("./",self.location.href);
-const SHELL=["./","index.html","style.css","manifest.json","sw.js","js/app.js","js/model.js","js/format.js","js/sync.js","js/firebase-config.js","data/lectures.js","data/flashcards.js","data/questions.js","data/materials.js","assets/icon.svg","assets/icon-180.png","assets/icon-192.png","assets/icon-512.png","README.md"];
+const SHELL=["./","index.html","style.css","manifest.json","sw.js","js/app.js","js/model.js","js/format.js","js/sync.js","js/firebase-config.js","data/lectures.js","data/flashcards.js","data/questions.js","data/materials.js","data/algorithms.js","data/aa-math.js","assets/icon.svg","assets/icon-180.png","assets/icon-192.png","assets/icon-512.png","README.md"];
 self.addEventListener("install",event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL.map(path=>new URL(path,ROOT).href))).then(()=>self.skipWaiting()));});
 self.addEventListener("activate",event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith("sa-study-shell-")&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));});
 self.addEventListener("fetch",event=>{

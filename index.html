@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f8f9fc">
-  <meta name="description" content="Личная библиотека конспектов и тренажёр для подготовки к Software Architecture.">
+  <meta name="description" content="Личная библиотека конспектов и тренажёр для подготовки к Software Architecture и Analysis of Algorithms.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="SA Study">
@@ -12,7 +12,7 @@
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icon-180.png">
   <link rel="stylesheet" href="style.css">
-  <title>SA Study — Software Architecture</title>
+  <title>SA Study — Учебное пространство</title>
   <script>
     /* Runs before paint to avoid a flash of the wrong theme. */
     (() => {
@@ -33,6 +33,11 @@
         </span>
         <span class="brand-copy"><strong>SA Study</strong><small>Моё учебное пространство</small></span>
       </a>
+      <div class="subject-switcher" aria-label="Предметы">
+        <p class="nav-label">Предметы</p>
+        <a class="subject-link" data-subject="sa" href="#/dashboard" aria-current="true"><span class="subject-abbr">SA</span><span>Software Architecture</span></a>
+        <a class="subject-link" data-subject="aa" href="#/aa/dashboard"><span class="subject-abbr">AA</span><span>Analysis of Algorithms</span></a>
+      </div>
       <div class="nav-group">
         <p class="nav-label">Обучение</p>
         <nav class="nav-list" aria-label="Разделы">
@@ -59,8 +64,8 @@
       </div>
       <div class="sidebar-bottom">
         <div class="course-chip">
-          <span class="course-icon" aria-hidden="true">SA</span>
-          <span><strong>Software Architecture</strong><small>Подготовка к экзамену</small></span>
+          <span class="course-icon" id="course-icon" aria-hidden="true">SA</span>
+          <span><strong id="course-title">Software Architecture</strong><small>Подготовка к экзамену</small></span>
         </div>
         <div class="divider"></div>
         <button class="nav-link theme-control" id="theme-toggle" type="button" aria-label="Переключить тему">

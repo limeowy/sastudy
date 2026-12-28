@@ -1,7 +1,8 @@
-import {lectures,DEMO_CONTENT} from "../data/lectures.js";
-import {flashcards} from "../data/flashcards.js";
-import {questions} from "../data/questions.js";
-import {materials} from "../data/materials.js";
+import {lectures as saLectures,DEMO_CONTENT} from "../data/lectures.js";
+import {flashcards as saFlashcards} from "../data/flashcards.js";
+import {questions as saQuestions} from "../data/questions.js";
+import {materials as saMaterials} from "../data/materials.js";
+import {aaLectures,aaFlashcards,aaQuestions,aaMaterials} from "../data/algorithms.js";
 import {escapeHTML,formatMarkdown,renderMarkdown,renderTOC,renderInline,safeURL} from "./format.js";
 import {ProgressStore,FirebaseSync} from "./sync.js";
 import {readFirebaseConfig,parseFirebaseConfig,saveFirebaseConfig,clearFirebaseConfig} from "./firebase-config.js";
@@ -13,12 +14,29 @@ const $=(query,root=document)=>root.querySelector(query);
 const $$=(query,root=document)=>[...root.querySelectorAll(query)];
 const store=new ProgressStore();
 const sync=new FirebaseSync(store);
-const chapters=lectures.flatMap((lecture)=>lecture.chapters.map((chapter)=>({...chapter,lectureId:lecture.id,lectureTitle:lecture.title})));
+const getChapters=lectures=>lectures.flatMap(lecture=>lecture.chapters.map(chapter=>({...chapter,lectureId:lecture.id,lectureTitle:lecture.title})));
+const subjects={
+  sa:{title:"Software Architecture",short:"SA",lectures:saLectures,flashcards:saFlashcards,questions:saQuestions,materials:saMaterials,sources:["Final","Midterm","Mock"],examModes:[["final","Final · Version 0","20 оригинальных вопросов в исходном порядке."],["midterm","Midterm","20 вопросов из сохранённого варианта мидки."],["mock","Mock Exam","40 случайных тренировочных вопросов."],["mixed","Смешанная тренировка","40 случайных вопросов из всех источников."]],examSources:{final:"Final",midterm:"Midterm",mock:"Mock"}},
+  aa:{title:"Analysis of Algorithms",short:"AA",lectures:aaLectures,flashcards:aaFlashcards,questions:aaQuestions,materials:aaMaterials,sources:["Practice","Midterm","Final2025","Version0","MockFinal"],examModes:[["midterm","Midterm · Fall 2026","Оригинальные вопросы мидтерма, учебный ключ."],["final2025","Final · Fall 2025","Прошлогодний экзамен в исходном порядке."],["version0","Final · Version 0","Оригинальный нулевой вариант."],["mock","Mock Final","40 вопросов из подготовленного пробного экзамена."],["mixed","Смешанная тренировка","40 случайных вопросов из всех источников."]],examSources:{midterm:"Midterm",final2025:"Final2025",version0:"Version0",mock:"MockFinal"}}
+};
+for(const subject of Object.values(subjects))subject.chapters=getChapters(subject.lectures);
 const byId=items=>Object.fromEntries(items.map(item=>[item.id,item]));
-const chapterMap=byId(chapters),lectureMap=byId(lectures),cardMap=byId(flashcards),questionMap=byId(questions);
-const renderedChapters=Object.fromEntries(chapters.map(chapter=>[chapter.id,formatMarkdown(chapter.content)]));
-const sources=["Final","Midterm","Mock"];
-const sourceLabel=source=>({Final:"Final · Version 0",Midterm:"Midterm",Mock:"Тренировочные (AI)"})[source]||source||"Вопрос";
+const all=key=>Object.values(subjects).flatMap(subject=>subject[key]);
+const chapterMap=byId(all("chapters")),lectureMap=byId(all("lectures")),cardMap=byId(all("flashcards")),questionMap=byId(all("questions"));
+const renderedChapters={};
+function renderedChapter(id){return renderedChapters[id]??=formatMarkdown(chapterMap[id].content);}
+let activeSubject="sa",subject=subjects.sa;
+let {lectures,chapters,flashcards,questions,materials,sources}=subject;
+const sourceLabel=source=>({Final:"Final · Version 0",Midterm:"Midterm",Mock:"Тренировочные (AI)",Practice:"Вопросы лекций",Final2025:"Final · Fall 2025",Version0:"Final · Version 0",MockFinal:"Mock Final"})[source]||source||"Вопрос";
+function setSubject(next){
+  if(next===activeSubject)return;
+  activeSubject=next;subject=subjects[next];
+  ({lectures,chapters,flashcards,questions,materials,sources}=subject);
+  Object.assign(ui,{librarySearch:"",libraryFilter:"all",practiceSource:"all",practiceMode:"all",materialSearch:"",search:""});
+}
+const itemSubject=id=>typeof id==="string"&&id.startsWith("aa-")?"aa":"sa";
+const sessionSubject=d=>d?.subject||itemSubject(d?.order?.[0]);
+const lastLocationKey=()=>activeSubject==="sa"?"lastLocation":"lastLocation-aa";
 const app=$("#app"), main=$("#main"), html=document.documentElement;
 const ui={librarySearch:"",libraryFilter:"all",practiceSource:"all",practiceMode:"all",modal:null,restoreFocus:null,search:"",materialSearch:""};
 const labels={dashboard:"Обзор",library:"Библиотека",chapter:"Библиотека",flashcards:"Карточки",cards:"Карточки",practice:"Практика",quiz:"Мини-квиз",exam:"Экзамен",result:"Результаты",materials:"Материалы"};
@@ -41,16 +59,22 @@ function button(label,action,id="",classes="button-secondary",options={}){
   return '<button type="button" class="button '+classes+'" data-action="'+E(action)+'"'+(id?' data-id="'+E(id)+'"':'')+(options.disabled?' disabled':'')+(options.title?' title="'+E(options.title)+'"':'')+'>'+label+'</button>';
 }
 function link(label,href,classes="button-secondary"){return '<a class="button '+classes+'" href="'+E(href)+'">'+label+'</a>';}
-function routeURL(route,id="",query=""){return "#/"+route+(id?"/"+enc(id):"")+(query?"?"+query:"");}
+function routeURL(route,id="",query="",course=activeSubject){return "#/"+(course==="aa"?"aa/":"")+route+(id?"/"+enc(id):"")+(query?"?"+query:"");}
 function parseRoute(){
   const hash=location.hash.replace(/^#\/?/,""), [path,search=""]=hash.split("?",2);
-  let [route="dashboard",id=""]=path.split("/");
+  const parts=path.split("/");let course="sa";if(Object.hasOwn(subjects,parts[0]))course=parts.shift();
+  let [route="dashboard",id=""]=parts;
   if(!Object.hasOwn(labels,route))route="dashboard";
   try{id=decodeURIComponent(id);}catch(_){id="";}
-  return {route,id,params:new URLSearchParams(search)};
+  if(id){
+    if(route==="chapter"&&chapterMap[id])course=itemSubject(id);
+    else if(route==="result"){const attempt=val("attempts",id);if(attempt)course=sessionSubject(attempt);}
+    else if(["cards","practice","quiz","exam"].includes(route)){const draft=val("drafts",id);if(draft)course=sessionSubject(draft);}
+  }
+  return {route,id,course,params:new URLSearchParams(search)};
 }
-function go(route,id="",query=""){
-  const target=routeURL(route,id,query);
+function go(route,id="",query="",course=activeSubject){
+  const target=routeURL(route,id,query,course);
   if(location.hash===target){render();return;}
   location.hash=target;
 }
@@ -72,10 +96,10 @@ function chapterStatus(chapter){
   if(val("readChapters",chapter.id)===true)return '<span class="status-pill blue-soft">Прочитано</span>';
   return '<span class="status-pill"><span class="status-dot"></span>Не начато</span>';
 }
-function examBankNotice(){return '<div class="demo-notice"><span>Оригинальные варианты и тренировочные вопросы.</span><span>Ключ к Final Version 0 составлен по материалам курса; официального ключа нет. Midterm перенесён из предыдущего разбора. Mock — задания для подготовки.</span></div>';}
+function examBankNotice(){if(activeSubject==="aa")return '<div class="demo-notice"><span>Оригинальные варианты и пробный экзамен.</span><span>Version 0 и Midterm: учебные ключи, официального ключа нет. Final 2025: ключ из сохранённой формы, спорные вопросы отмечены. Mock Final: тренировочный вариант.</span></div>';return '<div class="demo-notice"><span>Оригинальные варианты и тренировочные вопросы.</span><span>Ключ к Final Version 0 составлен по материалам курса; официального ключа нет. Midterm перенесён из предыдущего разбора. Mock — задания для подготовки.</span></div>';}
 function demoNotice(){return DEMO_CONTENT?'<div class="demo-notice"><span>Демонстрационные данные</span><span>Реальные материалы курса добавим на следующих этапах.</span></div>':"";}
 function renderDashboard(){
-  const stats=stateStats(),last=val("settings","lastLocation"),drafts=allActiveDrafts(store.state).filter(d=>validDraft(d)&&!d.done);
+  const stats=stateStats(),last=val("settings",lastLocationKey()),drafts=allActiveDrafts(store.state).filter(d=>validDraft(d)&&!d.done&&sessionSubject(d)===activeSubject);
   const recent=drafts[0];
   let continueAction=link("Открыть библиотеку →",routeURL("library"),"button-primary");
   let continueTitle="Начни с библиотеки курса",continueText="Изучай главы в удобном темпе, а затем переходи к карточкам и вопросам.";
@@ -83,7 +107,7 @@ function renderDashboard(){
   else if(last?.route==="chapter"&&chapterMap[last.id]){continueTitle=chapterMap[last.id].title;continueText=chapterMap[last.id].lectureTitle;continueAction=link("Продолжить →",routeURL("chapter",last.id,last.heading?"heading="+enc(last.heading):""),"button-primary");}
   const metric=(name,value,ico,style)=>'<article class="stat-card card"><div class="stat-icon '+style+'">'+icon(ico)+'</div><div><p>'+name+'</p><strong>'+value+'</strong></div></article>';
   const mode=(title,desc,ico,style,route)=>'<a class="card mode-card" href="'+routeURL(route)+'"><span class="feature-icon '+style+'">'+icon(ico)+'</span><h3>'+title+'</h3><p>'+desc+'</p><span class="mode-link">Открыть →</span></a>';
-  return pageHeading("Software Architecture","Конспекты, карточки и практика в одном месте.")+demoNotice()+(store.persistenceError?'<div class="demo-notice"><span>Браузер не сохраняет прогресс.</span> Открой аккаунт, чтобы скачать резервную копию.</div>':"")+
+  return pageHeading(subject.title,"Конспекты, карточки и практика в одном месте.")+demoNotice()+(store.persistenceError?'<div class="demo-notice"><span>Браузер не сохраняет прогресс.</span> Открой аккаунт, чтобы скачать резервную копию.</div>':"")+
     '<section class="dashboard-grid"><article class="card progress-card"><div class="card-header"><h2>Общий прогресс</h2><span class="status-pill"><span class="status-dot"></span>'+(stats.progress===100?"Освоено":stats.progress>0?"В процессе":"Не начато")+'</span></div><div class="progress-body"><div class="progress-ring" role="img" aria-label="Общий прогресс: '+stats.progress+'%" style="--progress:'+stats.progress+'"><div class="progress-ring-label"><strong>'+stats.progress+'<span>%</span></strong><small>освоено</small></div></div><div class="progress-details"><div class="progress-detail"><span>Прочитано глав</span><strong>'+stats.read+' / '+stats.totalChapters+'</strong></div><div class="progress-detail"><span>Выучено карточек</span><strong>'+stats.known+' / '+stats.totalCards+'</strong></div><div class="progress-detail"><span>Пройдено квизов</span><strong>'+stats.quizzes+' / '+stats.totalQuizzes+'</strong></div></div></div></article><article class="card next-card"><div class="card-header"><h2>Продолжить обучение</h2></div><div class="next-content"><div class="feature-icon accent-soft">'+icon("book")+'</div><h3>'+E(continueTitle)+'</h3><p>'+E(continueText)+'</p>'+continueAction+'</div></article></section>'+
     '<section class="metrics-grid">'+metric("Верные ответы",stats.correct,"check","success-soft")+metric("Ошибки",stats.errors,"error","warning-soft")+metric("Закладки",stats.bookmarks,"bookmark","blue-soft")+'</section>'+
     '<section class="section-block"><div class="section-header"><h2>Режимы обучения</h2></div><div class="mode-grid">'+mode("Флеш-карточки","Повторяй определения и ключевые паттерны.","cards","violet-soft","flashcards")+mode("Практика","Решай вопросы и разбирай варианты ответов.","practice","success-soft","practice")+mode("Пробный экзамен","Проверь готовность в экзаменационном режиме.","exam","blue-soft","exam")+'</div></section>';
@@ -106,11 +130,11 @@ function renderLectureResults(){
   return html||empty("Ничего не найдено","Измени поиск или фильтр.");
 }
 function chapterTOC(chapter){
-  const headings=renderedChapters[chapter.id].headings;
+  const headings=renderedChapter(chapter.id).headings;
   return '<h2>В этой главе</h2>'+(renderTOC(headings)||'<p class="caption">Нет подзаголовков</p>')+ '<div class="divider toc-divider"></div><h2>Главы курса</h2><nav aria-label="Главы курса">'+lectures.map(lecture=>'<details class="toc-lecture"'+(lecture.id===chapter.lectureId?' open':'')+'><summary>'+E(lecture.title)+'</summary>'+lecture.chapters.map(c=>'<a href="'+routeURL("chapter",c.id)+'"'+(c.id===chapter.id?' aria-current="true"':"")+'>'+E(c.title)+'</a>').join("")+'</details>').join("")+'</nav>';
 }
 function chapterBody(chapter,modal=false){
-  const body=renderedChapters[chapter.id].html;
+  const body=renderedChapter(chapter.id).html;
   return (chapter.duration?'<div class="reading-time">'+icon("clock")+'<span>'+E(chapter.duration)+'</span></div>':"")+'<div class="prose">'+body+'</div>'+(modal?'':'<div class="chapter-actions">'+(val("readChapters",chapter.id)?'<span class="status-pill success-soft">'+icon("check")+' Прочитано</span>':button(icon("check")+" Отметить прочитанной","read",chapter.id,"button-primary"))+button("Карточки главы","start-deck","chapter:"+chapter.id,"button-secondary",{disabled:!flashcards.some(c=>c.chapterId===chapter.id)})+button("Мини-квиз","start-quiz",chapter.id,"button-secondary",{disabled:!questions.some(q=>q.chapterId===chapter.id)})+'</div>');
 }
 function renderChapter(id){
@@ -154,13 +178,13 @@ function validDraft(d){
 }
 function saveDraft(d){store.set("drafts",d.id,d);}
 function getDraft(id){const d=val("drafts",id);return validDraft(d)?d:null;}
-function resumeDraft(d){if(!validDraft(d)){toast("Занятие недоступно: учебный банк изменился.","error");return;}go(d.kind==="cards"?"cards":d.kind,d.id);}
+function resumeDraft(d){if(!validDraft(d)){toast("Занятие недоступно: учебный банк изменился.","error");return;}go(d.kind==="cards"?"cards":d.kind,d.id,"",sessionSubject(d));}
 function startDeck(context,force=false){
-  const old=latestDraft(store.state,"cards",context);
+  const old=latestDraft(store.state,"cards",context,activeSubject);
   if(!force&&validDraft(old)){resumeDraft(old);return;}
   const pool=deckPool(context);
   if(!pool.length){toast("В этой колоде пока нет карточек.");return;}
-  const d=makeCardSession(context,pool,{name:deckName(context)});
+  const d=makeCardSession(context,pool,{name:deckName(context),subject:activeSubject});
   if(old&&force)store.batch([["drafts",old.id,null],["drafts",d.id,d]]);else saveDraft(d);
   resumeDraft(d);
 }
@@ -215,46 +239,45 @@ function practicePool(mode,source){
   return questions.filter(q=>(source==="all"||q.source===source)&&(mode==="all"||(mode==="errors"&&val("questionResults",q.id)?.correct===false)||(mode==="bookmarks"&&val("bookmarks",q.id)===true)));
 }
 function attemptHistory(kind){
-  const history=Object.values(store.state.attempts).map(r=>r.v).filter(a=>validAttempt(a)&&a.kind===kind).sort((a,b)=>b.submittedAt-a.submittedAt);
+  const history=Object.values(store.state.attempts).map(r=>r.v).filter(a=>validAttempt(a)&&a.kind===kind&&sessionSubject(a)===activeSubject).sort((a,b)=>b.submittedAt-a.submittedAt);
   return '<section class="section-block"><div class="section-header"><h2>История попыток</h2></div>'+(history.length?'<div class="lecture-list">'+history.map(a=>'<article class="card row-card"><div><h3>'+E(a.name||"Тест")+'</h3><p class="caption">'+E(dateLabel(a.submittedAt))+'</p></div><div class="row-end"><strong class="score-number">'+E(a.score.correct)+' / '+E(a.score.total)+'</strong>'+link("Разобрать",routeURL("result",a.id),"button-secondary button-sm")+'</div></article>').join("")+'</div>':empty("Пока нет завершённых тестов","Результаты и разбор появятся здесь после первой попытки."))+'</section>';
 }
 function renderPractice(){
   const modes=[["all","Все вопросы","Случайная последовательность для закрепления знаний.","practice","accent-soft"],["errors","Работа над ошибками","Повтори вопросы, где последний ответ был неверным.","error","warning-soft"],["bookmarks","Закладки","Сохрани сложные вопросы и возвращайся к ним.","bookmark","blue-soft"]];
   return pageHeading("Практика","Выбирай ответы и сразу получай обратную связь.")+
     '<div class="toolbar"><label for="practice-source" class="caption">Источник</label><select id="practice-source" class="filter-control" style="width:auto"><option value="all">Все источники</option>'+sources.map(source=>'<option value="'+source+'"'+(source===ui.practiceSource?' selected':'')+'>'+E(sourceLabel(source))+'</option>').join("")+'</select></div><div class="deck-grid" id="practice-modes">'+renderPracticeModes(modes)+'</div>'+
-    '<section class="section-block"><div class="section-header"><h2>По главам</h2></div><div class="lecture-list">'+chapters.map(c=>'<article class="card row-card"><div><h3>'+E(c.title)+'</h3><p class="caption">'+questions.filter(q=>q.chapterId===c.id).length+' вопросов</p></div>'+button("Мини-квиз","start-quiz",c.id,"button-secondary",{disabled:!questions.some(q=>q.chapterId===c.id)})+'</article>').join("")+'</div></section>'+attemptHistory("practice");
+    '<section class="section-block"><div class="section-header"><h2>По главам</h2></div><div class="lecture-list">'+chapters.map(c=>'<article class="card row-card"><div><h3>'+E(c.title)+'</h3><p class="caption">'+questions.filter(q=>q.chapterId===c.id&&(activeSubject==="sa"||q.source==="Practice")).length+' вопросов</p></div>'+button("Мини-квиз","start-quiz",c.id,"button-secondary",{disabled:!questions.some(q=>q.chapterId===c.id)})+'</article>').join("")+'</div></section>'+attemptHistory("practice");
 }
 function renderPracticeModes(modes=[["all","Все вопросы","Случайная последовательность для закрепления знаний.","practice","accent-soft"],["errors","Работа над ошибками","Повтори вопросы, где последний ответ был неверным.","error","warning-soft"],["bookmarks","Закладки","Сохрани сложные вопросы и возвращайся к ним.","bookmark","blue-soft"]]){
   return modes.map(([key,title,desc,ico,style])=>{
-    const n=practicePool(key,ui.practiceSource).length,context=key+":"+ui.practiceSource,old=latestDraft(store.state,"practice",context);
+    const n=practicePool(key,ui.practiceSource).length,context=key+":"+ui.practiceSource,old=latestDraft(store.state,"practice",context,activeSubject);
     return '<article class="card deck-card"><span class="feature-icon '+style+'">'+icon(ico)+'</span><h2>'+title+'</h2><p class="muted">'+desc+'</p><div class="deck-footer"><span class="caption">'+n+' вопросов</span>'+button(validDraft(old)?"Продолжить →":"Начать →","start-practice",context,"button-primary",{disabled:!n&&!validDraft(old)})+'</div></article>';
   }).join("");
 }
-const examSources={final:"Final",midterm:"Midterm",mock:"Mock"};
-function examPool(mode){return mode==="mixed"?questions:questions.filter(q=>q.source===examSources[mode]);}
-function examLimit(mode){return mode==="mixed"||mode==="mock"?40:Infinity;}
+function examPool(mode){return mode==="mixed"?questions:questions.filter(q=>q.source===subject.examSources[mode]);}
+function examLimit(mode){return mode==="mixed"||(activeSubject==="sa"&&mode==="mock")?40:Infinity;}
 function renderExam(){
-  const modes=[["final","Final · Version 0","20 оригинальных вопросов в исходном порядке."],["midterm","Midterm","20 вопросов из сохранённого варианта мидки."],["mock","Mock Exam","40 случайных тренировочных вопросов."],["mixed","Смешанная тренировка","40 случайных вопросов из всех источников."]];
+  const modes=subject.examModes;
   const mode=val("settings","examFeedbackMode","instant")==="deferred"?"deferred":"instant";
   return pageHeading("Пробный экзамен","Один балл за точное совпадение всех правильных вариантов.")+examBankNotice()+
     '<div class="toolbar"><label for="exam-feedback" class="caption">Проверка новых попыток</label><select id="exam-feedback" class="filter-control" style="width:auto"><option value="instant"'+(mode==="instant"?' selected':'')+'>Сразу после выбора</option><option value="deferred"'+(mode==="deferred"?' selected':'')+'>После сдачи экзамена</option></select></div>'+
     '<div class="deck-grid">'+modes.map(([key,title,desc])=>{
-      const n=Math.min(examLimit(key),examPool(key).length),old=latestDraft(store.state,"exam",key),has=validDraft(old);
+      const n=Math.min(examLimit(key),examPool(key).length),old=latestDraft(store.state,"exam",key,activeSubject),has=validDraft(old);
       return '<article class="card deck-card"><span class="feature-icon blue-soft">'+icon("exam")+'</span><h2>'+title+'</h2><p class="muted">'+desc+'</p><div class="deck-footer"><span class="caption">'+n+' вопросов</span>'+button(has?"Продолжить →":"Начать →","start-exam",key,"button-primary",{disabled:!n&&!has})+'</div>'+(has?button("Новая попытка","new-exam",key,"button-secondary button-sm"):"")+'</article>';
     }).join("")+'</div>'+attemptHistory("exam");
 }
 function startQuestion(kind,context,force=false){
-  const old=latestDraft(store.state,kind,context);
+  const old=latestDraft(store.state,kind,context,activeSubject);
   if(!force&&validDraft(old)){resumeDraft(old);return;}
   let pool=[],name="",limit=Infinity;
-  if(kind==="quiz"){pool=questions.filter(q=>q.chapterId===context);name="Мини-квиз · "+(chapterMap[context]?.title||"Глава");}
+  if(kind==="quiz"){pool=questions.filter(q=>q.chapterId===context&&(activeSubject==="sa"||q.source==="Practice"));name="Мини-квиз · "+(chapterMap[context]?.title||"Глава");}
   if(kind==="practice"){
     if(context.startsWith("question:")){pool=questions.filter(q=>q.id===context.slice(9));name="Разбор вопроса";}
     else {const [mode,source]=context.split(":");pool=practicePool(mode,source);name=({all:"Все вопросы",errors:"Работа над ошибками",bookmarks:"Закладки"})[mode]||"Практика";}
   }
-  if(kind==="exam"){pool=examPool(context);name=({final:"Final · Version 0",midterm:"Midterm",mock:"Mock Exam",mixed:"Смешанная тренировка"})[context]||"Экзамен";limit=examLimit(context);}
+  if(kind==="exam"){pool=examPool(context);name=subject.examModes.find(mode=>mode[0]===context)?.[1]||"Экзамен";limit=examLimit(context);}
   if(!pool.length){toast("В этом режиме пока нет вопросов.");return;}
-  const d=makeQuestionSession(kind,context,pool,{name,limit,preserveOrder:kind==="exam"&&(context==="final"||context==="midterm"),feedbackMode:kind==="exam"&&val("settings","examFeedbackMode","instant")==="deferred"?"deferred":"instant"});
+  const d=makeQuestionSession(kind,context,pool,{name,limit,subject:activeSubject,preserveOrder:activeSubject==="aa"?(kind==="quiz"||kind==="exam"&&context!=="mixed"):kind==="exam"&&(context==="final"||context==="midterm"),preserveOptionOrder:activeSubject==="aa"||kind==="exam"&&(context==="final"||context==="midterm"),feedbackMode:kind==="exam"&&val("settings","examFeedbackMode","instant")==="deferred"?"deferred":"instant"});
   if(old&&force)store.batch([["drafts",old.id,null],["drafts",d.id,d]]);else saveDraft(d);
   resumeDraft(d);
 }
@@ -268,7 +291,7 @@ function questionOptions(q,order,selected,feedback=false,correctIds=null,instant
     const o=q.options.find(opt=>opt.id===id),checked=selectedSet.has(id),correct=Array.isArray(correctIds)?correctIds.includes(id):o.correct;
     const reveal=feedback||(instant&&checked);
     const outcome=reveal?(correct?"correct":checked?"incorrect":"neutral"):"";
-    return '<label class="answer-option"'+(outcome?' data-result="'+outcome+'"':"")+'><input type="checkbox" data-answer="'+E(id)+'" '+(checked?"checked ":"")+(feedback?"disabled":"")+'><div class="answer-copy"><div class="answer-line"><span class="answer-letter">'+String.fromCharCode(65+index)+'.</span><span>'+renderInline(o.text)+'</span>'+(instant&&checked&&!feedback?'<span class="answer-indicator '+(correct?"text-success":"text-danger")+'" aria-hidden="true">'+(correct?"✓":"×")+'</span>':"")+'</div>'+(reveal?'<div class="answer-explanation"><strong class="'+(correct?"text-success":"text-danger")+'">'+(correct?"Верно":"Неверно")+'</strong> · '+renderInline(o.explanation||"Объяснение отсутствует.")+'</div>':"")+'</div></label>';
+    return '<label class="answer-option"'+(outcome?' data-result="'+outcome+'"':"")+'><input type="checkbox" data-answer="'+E(id)+'" '+(checked?"checked ":"")+(feedback?"disabled":"")+'><div class="answer-copy"><div class="answer-line"><span class="answer-letter">'+String.fromCharCode(65+index)+'.</span><span>'+renderInline(o.text)+'</span>'+(instant&&checked&&!feedback?'<span class="answer-indicator '+(correct?"text-success":"text-danger")+'" aria-hidden="true">'+(correct?"✓":"×")+'</span>':"")+'</div>'+(reveal?'<div class="answer-explanation"><strong class="'+(correct?"text-success":"text-danger")+'">'+(correct?"Верно":"Неверно")+'</strong> · '+renderInline(o.explanation||(q.explanation?"Смотри общий разбор вопроса.":"Объяснение отсутствует."))+'</div>':"")+'</div></label>';
   }).join("");
 }
 function instantStatus(q,selected){
@@ -279,6 +302,9 @@ function instantStatus(q,selected){
 }
 
 function refsHtml(q){return (q.refs||[]).map(ref=>{const href=safeURL(ref.url||"");return href?'<a class="source-badge" target="_blank" rel="noopener noreferrer" href="'+E(href)+'">'+E(ref.label||"Источник")+'</a>':"";}).join(" ");}
+function questionPrompt(q){
+  return q.questionMarkdown?'<div class="prose question-prompt">'+renderMarkdown(q.questionMarkdown)+'</div>':'<h2 class="question-title">'+renderInline(q.question)+'</h2>';
+}
 function questionNav(d,exam){
   return '<div class="question-nav" aria-label="Навигация по вопросам">'+d.order.map((id,i)=>{
     const answer=d.answers?.[id],answered=!!answer?.selected?.length,checked=!!answer?.checked;
@@ -300,7 +326,7 @@ function renderQuestionSession(id,kind){
   const submitLabel=instant?"Завершить тест":"Сдать экзамен";
   const footer='<div class="toolbar between">'+button("← Назад","question-prev",id,"button-secondary",{disabled:i===0})+'<div class="toolbar">'+checkButton+(i<d.order.length-1?button("Далее →","question-next",id,"button-primary"):button(submitLabel,"question-submit",id,"button-primary"))+'</div></div>';
   return '<a class="subtle-link" href="'+routeURL(quiz?"library":kind)+'">← '+(quiz?"Библиотека":exam?"Экзамены":"Практика")+'</a>'+pageHeading(d.name||"Вопросы",instant?(quiz?"Проверка сразу. Для прохождения нужно не менее 2/3 правильных ответов.":"Проверка сразу после выбора. Балл считается по итоговым ответам."):"Ответы скрыты до сдачи.")+
-    '<div class="question-layout"><article class="card question-card"><div class="card-header"><div><span class="caption">Вопрос '+(i+1)+' из '+d.order.length+'</span><div class="tag">'+E(sourceLabel(q.source)+(q.originalNumber?" · №"+q.originalNumber:""))+'</div></div>'+bookmarkButton(qid)+'</div><h2 class="question-title">'+renderInline(q.question)+'</h2><p class="muted question-instruction">Выбери подходящие варианты. Правильных ответов может быть несколько.</p><div class="question-options">'+questionOptions(q,d.optionOrders?.[qid],selected,checked,null,instant)+'</div>'+feedback+((checked||(instant&&isCorrect(q,selected)))?button("Открыть конспект","notes",q.chapterId,"button-secondary",{disabled:!chapterMap[q.chapterId]}):"")+'<div class="question-footer">'+footer+'</div></article><aside class="card exam-sidebar"><h3>Навигатор</h3><p class="caption">'+answered+' / '+d.order.length+' отвечено</p>'+progressBar(answered,d.order.length)+questionNav(d,exam)+button(submitLabel,"question-submit",id,"button-primary")+button("Отказаться от попытки","question-discard",id,"button-secondary button-sm")+'</aside></div>';
+    '<div class="question-layout"><article class="card question-card"><div class="card-header"><div><span class="caption">Вопрос '+(i+1)+' из '+d.order.length+'</span><div class="tag">'+E(sourceLabel(q.source)+(q.originalNumber?" · №"+q.originalNumber:""))+'</div></div>'+bookmarkButton(qid)+'</div>'+questionPrompt(q)+'<p class="muted question-instruction">Выбери подходящие варианты. Правильных ответов может быть несколько.</p><div class="question-options">'+questionOptions(q,d.optionOrders?.[qid],selected,checked,null,instant)+'</div>'+feedback+((checked||(instant&&isCorrect(q,selected)))?button("Открыть конспект","notes",q.chapterId,"button-secondary",{disabled:!chapterMap[q.chapterId]}):"")+'<div class="question-footer">'+footer+'</div></article><aside class="card exam-sidebar"><h3>Навигатор</h3><p class="caption">'+answered+' / '+d.order.length+' отвечено</p>'+progressBar(answered,d.order.length)+questionNav(d,exam)+button(submitLabel,"question-submit",id,"button-primary")+button("Отказаться от попытки","question-discard",id,"button-secondary button-sm")+'</aside></div>';
 }
 function updateQuestionAnswer(optionId,checked){
   const {id}=parseRoute(),d=getDraft(id);if(!d||d.kind==="cards")return;
@@ -351,7 +377,7 @@ function finishQuestions(d){
   const score=scoreAttempt(d,questionMap),missing=score.total-score.answered;
   if(!confirm("Завершить "+(d.kind==="exam"?"экзамен":d.kind==="quiz"?"квиз":"тест")+"? "+(missing?"Не отвечено: "+missing+". ":"")+"Изменить ответы после завершения нельзя."))return;
   const correctKeys=Object.fromEntries(d.order.map(id=>[id,questionMap[id].options.filter(o=>o.correct).map(o=>o.id)]));
-  const attempt={id:d.id,kind:d.kind,context:d.context,name:d.name,feedbackMode:hasInstantFeedback(d)?"instant":"deferred",order:d.order,optionOrders:d.optionOrders,answers:d.answers,correctKeys,score,submittedAt:Date.now()};
+  const attempt={id:d.id,subject:sessionSubject(d),kind:d.kind,context:d.context,name:d.name,feedbackMode:hasInstantFeedback(d)?"instant":"deferred",order:d.order,optionOrders:d.optionOrders,answers:d.answers,correctKeys,score,submittedAt:Date.now()};
   const results=d.order.filter(id=>d.kind!=="practice"||d.answers[id]?.selected?.length||d.answers[id]?.checked);
   const records=[["attempts",d.id,attempt],["drafts",d.id,null],...results.map(id=>["questionResults",id,resultRecord(questionMap[id],d.answers[id]?.selected||[],d.id)])];
   if(d.kind==="quiz"&&score.passed)records.push(["quizPass",d.context,true]);
@@ -364,7 +390,7 @@ function renderResult(id){
   const review=a.order.map((qid,i)=>{
     const q=Object.hasOwn(questionMap,qid)?questionMap[qid]:null,selected=Array.isArray(a.answers?.[qid]?.selected)?a.answers[qid].selected:[],keys=Array.isArray(a.correctKeys?.[qid])?a.correctKeys[qid]:q?.options.filter(o=>o.correct).map(o=>o.id)||[],correct=exactMatch(selected,keys);
     if(!q)return '<article class="card"><h3>Вопрос '+(i+1)+'</h3><p class="muted">Этот вопрос отсутствует в текущей версии банка. Итоговый балл сохранён.</p></article>';
-    return '<details class="card review-card"'+(!correct&&selected.length?' open':'')+'><summary><span class="review-index">'+(i+1)+'.</span><span class="review-title">'+renderInline(q.question)+'</span><span class="status-pill '+(correct?"success-soft":"danger-soft")+'">'+(correct?"Верно":selected.length?"Ошибка":"Пропущено")+'</span></summary><div class="review-body">'+questionOptions(q,a.optionOrders?.[qid],selected,true,keys)+'<div class="prose">'+renderMarkdown(q.explanation||"")+refsHtml(q)+'</div><div class="toolbar">'+button("Открыть конспект","notes",q.chapterId,"button-secondary",{disabled:!chapterMap[q.chapterId]})+bookmarkButton(qid)+'</div></div></details>';
+    return '<details class="card review-card"'+(!correct&&selected.length?' open':'')+'><summary><span class="review-index">'+(i+1)+'.</span><span class="review-title">'+renderInline(q.question)+'</span><span class="status-pill '+(correct?"success-soft":"danger-soft")+'">'+(correct?"Верно":selected.length?"Ошибка":"Пропущено")+'</span></summary><div class="review-body">'+(q.questionMarkdown?questionPrompt(q):"")+questionOptions(q,a.optionOrders?.[qid],selected,true,keys)+'<div class="prose">'+renderMarkdown(q.explanation||"")+refsHtml(q)+'</div><div class="toolbar">'+button("Открыть конспект","notes",q.chapterId,"button-secondary",{disabled:!chapterMap[q.chapterId]})+bookmarkButton(qid)+'</div></div></details>';
   }).join("");
   return pageHeading(a.name||"Результаты","Разбор сданной попытки.")+'<article class="card result-summary"><div class="progress-ring" style="--progress:'+percent+'"><div class="progress-ring-label"><strong>'+percent+'<span>%</span></strong><small>результат</small></div></div><div class="grow"><h2>'+score.correct+' / '+score.total+' баллов</h2><p class="muted">'+(quiz?(score.passed?"Квиз пройден":"Квиз пока не пройден")+" · ":"")+E(dateLabel(a.submittedAt))+'</p><p class="caption">Отвечено: '+score.answered+' · Ошибок: '+Math.max(0,score.answered-score.correct)+' · Пропущено: '+(score.total-score.answered)+'</p></div>'+link(quiz?"К главе":practice?"К практике":"К экзаменам",quiz?routeURL("chapter",a.context):routeURL(practice?"practice":"exam"))+'</article><section class="section-block"><div class="section-header"><h2>Разбор вопросов</h2></div><div class="lecture-list">'+review+'</div></section>';
 }
@@ -381,11 +407,15 @@ function renderMaterialResults(){
   }).join("")+'</div></section>').join("")||empty("Материалы не найдены","Попробуй другое название.");
 }
 function render(){
-  const {route,id,params}=parseRoute();
+  const {route,id,params,course}=parseRoute();
+  setSubject(course);
   const active=({chapter:"library",cards:"flashcards",quiz:"library",result:val("attempts",id)?.kind==="quiz"?"library":val("attempts",id)?.kind==="practice"?"practice":"exam"})[route]||route;
-  $("#breadcrumb").textContent=labels[route]||"Обзор";
-  $$("[data-route]").forEach(link=>{if(link.dataset.route===active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");});
-  document.title=(labels[route]||"Обзор")+" — SA Study";
+  $("#breadcrumb").textContent=subject.title+" / "+(labels[route]||"Обзор");
+  $("#course-icon").textContent=subject.short;$("#course-title").textContent=subject.title;
+  $(".brand").setAttribute("href",routeURL("dashboard"));
+  $$("[data-subject]").forEach(link=>{if(link.dataset.subject===activeSubject)link.setAttribute("aria-current","true");else link.removeAttribute("aria-current");});
+  $$("[data-route]").forEach(link=>{link.setAttribute("href",routeURL(link.dataset.route));if(link.dataset.route===active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");});
+  document.title=(labels[route]||"Обзор")+" — "+subject.title+" | SA Study";
   let body="";
   if(route==="dashboard")body=renderDashboard();
   if(route==="library")body=renderLibrary();
@@ -422,9 +452,9 @@ function notesModal(id){
 function searchEntries(){
   const list=[];
   for(const l of lectures)list.push({type:"Лекция",title:l.title,detail:l.description||"",text:l.title+" "+l.description,action:"search-lecture",id:l.id});
-  for(const c of chapters){list.push({type:"Глава",title:c.title,detail:c.lectureTitle,text:c.title+" "+c.content,action:"search-chapter",id:c.id});for(const h of renderedChapters[c.id].headings)if(h.level>=2)list.push({type:"Термин / раздел",title:h.title,detail:c.title,text:h.title,action:"search-heading",id:c.id,heading:h.id});}
+  for(const c of chapters){list.push({type:"Глава",title:c.title,detail:c.lectureTitle,text:c.title+" "+c.content,action:"search-chapter",id:c.id});for(const h of renderedChapter(c.id).headings)if(h.level>=2)list.push({type:"Термин / раздел",title:h.title,detail:c.title,text:h.title,action:"search-heading",id:c.id,heading:h.id});}
   for(const c of flashcards)list.push({type:"Карточка",title:c.question,detail:chapterMap[c.chapterId]?.title||"",text:[c.question,c.answer,c.short,c.detail,c.example,c.exam].join(" "),action:"search-card",id:c.id});
-  for(const q of questions)list.push({type:"Вопрос",title:q.question,detail:sourceLabel(q.source),text:[q.question,q.explanation,...q.options.map(o=>o.text+" "+o.explanation)].join(" "),action:"search-question",id:q.id});
+  for(const q of questions)list.push({type:"Вопрос",title:q.question,detail:sourceLabel(q.source),text:[q.question,q.questionMarkdown,q.explanation,...q.options.map(o=>o.text+" "+o.explanation)].join(" "),action:"search-question",id:q.id});
   return list;
 }
 const searchable=searchEntries();
@@ -577,8 +607,8 @@ app.addEventListener("touchend",event=>{if(!swipeStart)return;const t=event.chan
 app.addEventListener("touchcancel",()=>{swipeStart=null;},{passive:true});
 function onRoute(){
   setMenu(false);if(ui.modal)closeModal();
-  const r=parseRoute();
-  if((r.route==="chapter"&&chapterMap[r.id])||(["cards","practice","quiz","exam"].includes(r.route)&&getDraft(r.id)))store.set("settings","lastLocation",{route:r.route,id:r.id,...(r.route==="chapter"&&r.params.has("heading")?{heading:r.params.get("heading")}:{})});
+  const r=parseRoute();setSubject(r.course);
+  if((r.route==="chapter"&&chapterMap[r.id])||(["cards","practice","quiz","exam"].includes(r.route)&&getDraft(r.id)))store.set("settings",lastLocationKey(),{route:r.route,id:r.id,...(r.route==="chapter"&&r.params.has("heading")?{heading:r.params.get("heading")}:{})});
   if(!r.params.has("heading"))window.scrollTo(0,0);
   render();
 }
@@ -588,11 +618,11 @@ window.addEventListener("scroll",()=>{
   clearTimeout(readerTimer);
   readerTimer=setTimeout(()=>{
     const r=parseRoute();if(r.route!=="chapter"||!chapterMap[r.id])return;
-    const headings=renderedChapters[r.id].headings.map(h=>document.getElementById(h.id)).filter(Boolean);
+    const headings=renderedChapter(r.id).headings.map(h=>document.getElementById(h.id)).filter(Boolean);
     const current=headings.filter(node=>node.getBoundingClientRect().top<=115).at(-1);
-    const prior=val("settings","lastLocation");
+    const prior=val("settings",lastLocationKey());
     if(prior?.route==="chapter"&&prior.id===r.id&&(prior.heading||"")===(current?.id||""))return;
-    store.set("settings","lastLocation",{route:"chapter",id:r.id,...(current?{heading:current.id}:{})});
+    store.set("settings",lastLocationKey(),{route:"chapter",id:r.id,...(current?{heading:current.id}:{})});
   },250);
 },{passive:true});
 store.subscribe((_state,origin)=>{applyTheme();if(origin!=="local"){render();}if(store.persistenceError)updateAccountStatus();});

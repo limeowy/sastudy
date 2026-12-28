@@ -3,6 +3,7 @@
  */
 import assert from "node:assert/strict";
 import {questions} from "../data/questions.js";
+import {aaLectures,aaFlashcards,aaQuestions} from "../data/algorithms.js";
 const qmap=Object.fromEntries(questions.map(q=>[q.id,q]));
 const listeners={};
 function listen(type,fn){(listeners[type]??=[]).push(fn);}
@@ -39,7 +40,7 @@ function select(id,value){
   for(const fn of listeners.change||[])fn({target:{id,value,matches:()=>false}});
 }
 function state(){return JSON.parse(localStorage.getItem("sa-study-state-v2")||"null");}
-function currentDraft(){return state().drafts[decodeURIComponent(location.hash.split("/")[2])].v;}
+function currentDraft(){return state().drafts[decodeURIComponent(location.hash.split("/").at(-1))].v;}
 const markup=()=>get("#app").innerHTML;
 await import("../js/app.js");
 assert.match(markup(),/Software Architecture/);
@@ -153,3 +154,62 @@ for(const fn of listeners.input||[])fn({target:{id:"global-search",value:"qualit
 assert.match(get("#search-results").innerHTML,/Architecture Characteristics/);
 click("search-chapter","lecture-2-notes");assert.match(location.hash,/#\/chapter\/lecture-2-notes/);
 console.log("Application route/action smoke tests passed (stub DOM).");
+
+
+// Multiple subjects retain original route IDs, separate drafts and separate history.
+location.hash="#/aa/dashboard";
+assert.match(markup(),/Analysis of Algorithms/);
+assert.match(markup(),/0 \/ 442/);
+assert.doesNotMatch(markup(),/Software Architecture/);
+location.hash="#/aa/library";
+for(const lecture of aaLectures)assert.match(markup(),new RegExp(lecture.chapters[0].id));
+location.hash="#/aa/chapter/aa-lecture-1-notes";
+assert.match(markup(),/What is Algorithm Analysis/);
+assert.match(markup(),/20 минут/);
+click("read","aa-lecture-1-notes");
+assert.equal(state().readChapters["aa-lecture-1-notes"].v,true);
+assert.equal(state().readChapters["lecture-1-notes"].v,true);
+location.hash="#/flashcards";click("start-deck","all");
+const saDeck=currentDraft();
+assert.equal(saDeck.subject,"sa");
+assert.equal(saDeck.order.length,201);
+location.hash="#/aa/flashcards";click("start-deck","all");
+const aaDeck=currentDraft();
+assert.equal(aaDeck.subject,"aa");
+assert.equal(aaDeck.order.length,442);
+assert.notEqual(aaDeck.id,saDeck.id);
+assert.ok(aaDeck.order.every(id=>id.startsWith("aa-")));
+location.hash="#/flashcards";click("start-deck","all");
+assert.equal(currentDraft().id,saDeck.id);
+location.hash="#/aa/flashcards";click("start-deck","all");
+assert.equal(currentDraft().id,aaDeck.id);
+location.hash="#/aa/exam";
+assert.match(markup(),/Final · Fall 2025/);
+assert.match(markup(),/Mock Final/);
+for(const [mode,source,count] of [["midterm","Midterm",20],["final2025","Final2025",40],["version0","Version0",20],["mock","MockFinal",40]]){
+  location.hash="#/aa/exam";
+  click("start-exam",mode);
+  const draft=currentDraft(),pool=aaQuestions.filter(q=>q.source===source);
+  assert.equal(draft.subject,"aa");
+  assert.equal(draft.order.length,count);
+  assert.deepEqual(draft.order,pool.map(q=>q.id));
+  assert.deepEqual(draft.optionOrders[draft.order[0]],pool[0].options.map(o=>o.id));
+}
+const mock=currentDraft();
+const first=aaQuestions.find(q=>q.id===mock.order[0]);
+first.options.filter(o=>o.correct).forEach(o=>answer(o.id));
+assert.match(markup(),/Правильный ответ/);
+click("question-submit",mock.id);
+assert.match(location.hash,/#\/aa\/result\//);
+assert.equal(state().attempts[mock.id].v.score.correct,1);
+assert.equal(state().attempts[mock.id].v.score.total,40);
+assert.match(markup(),/1 \/ 40 баллов/);
+location.hash="#/exam";
+assert.doesNotMatch(markup(),/Mock Final|Final · Fall 2025/);
+location.hash="#/aa/exam";
+assert.match(markup(),/1 \/ 40/);
+location.hash="#/aa/library";click("start-quiz","aa-lecture-1-notes");
+const aaQuiz=currentDraft();
+assert.equal(aaQuiz.order.length,10);
+assert.ok(aaQuiz.order.every(id=>aaQuestions.find(q=>q.id===id).source==="Practice"));
+console.log("Subject switching, original exam order, independent progress and AA scoring passed.");
