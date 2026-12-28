@@ -243,6 +243,15 @@ function sanitizeXML(source, type) {
 
 function renderFence(language, content) {
   const lang = language.toLowerCase();
+  if (lang === "svg-group") {
+    // Preserve the original comparison diagrams as a single responsive group,
+    // validating each independent SVG with the same strict allowlist.
+    const parts = content.trim().split(/\r?\n(?=<svg(?:\s|>))/);
+    const diagrams = parts.map(part => sanitizeXML(part, "svg"));
+    if (diagrams.length > 1 && diagrams.every(Boolean)) {
+      return '<div class="diagram diagram-group">' + diagrams.map(svg => '<div class="diagram-panel">' + svg + '</div>').join("") + '</div>';
+    }
+  }
   if (lang === "svg" || lang === "mathml") {
     const sanitized = sanitizeXML(content, lang === "svg" ? "svg" : "math");
     if (sanitized) return '<div class="' + (lang === "svg" ? "diagram" : "math-block") + '">' + sanitized + "</div>";

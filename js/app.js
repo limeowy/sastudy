@@ -111,7 +111,7 @@ function chapterTOC(chapter){
 }
 function chapterBody(chapter,modal=false){
   const body=renderedChapters[chapter.id].html;
-  return '<div class="prose">'+body+'</div>'+(modal?'':'<div class="chapter-actions">'+(val("readChapters",chapter.id)?'<span class="status-pill success-soft">'+icon("check")+' Прочитано</span>':button(icon("check")+" Отметить прочитанной","read",chapter.id,"button-primary"))+button("Карточки главы","start-deck","chapter:"+chapter.id,"button-secondary",{disabled:!flashcards.some(c=>c.chapterId===chapter.id)})+button("Мини-квиз","start-quiz",chapter.id,"button-secondary",{disabled:!questions.some(q=>q.chapterId===chapter.id)})+'</div>');
+  return (chapter.duration?'<div class="reading-time">'+icon("clock")+'<span>'+E(chapter.duration)+'</span></div>':"")+'<div class="prose">'+body+'</div>'+(modal?'':'<div class="chapter-actions">'+(val("readChapters",chapter.id)?'<span class="status-pill success-soft">'+icon("check")+' Прочитано</span>':button(icon("check")+" Отметить прочитанной","read",chapter.id,"button-primary"))+button("Карточки главы","start-deck","chapter:"+chapter.id,"button-secondary",{disabled:!flashcards.some(c=>c.chapterId===chapter.id)})+button("Мини-квиз","start-quiz",chapter.id,"button-secondary",{disabled:!questions.some(q=>q.chapterId===chapter.id)})+'</div>');
 }
 function renderChapter(id){
   const chapter=Object.hasOwn(chapterMap,id)?chapterMap[id]:null;if(!chapter)return empty("Глава не найдена","Возможно, учебный банк был обновлён.",link("В библиотеку",routeURL("library")));

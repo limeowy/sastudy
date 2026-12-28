@@ -47,6 +47,8 @@ location.hash="#/library";
 assert.match(markup(),/Introduction, Architectural Thinking &amp; Modularity/);
 location.hash="#/chapter/lecture-1-notes";
 assert.match(markup(),/Что вообще такое Software Architecture/);
+assert.match(markup(),/class="reading-time"/);
+assert.match(markup(),/30 мин/);
 assert.match(markup(),/Оглавление/);
 click("read","lecture-1-notes");assert.equal(state().readChapters["lecture-1-notes"].v,true);
 

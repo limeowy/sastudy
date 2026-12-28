@@ -10,6 +10,12 @@ const memory=()=>{const values=new Map();return{getItem:k=>values.get(k)??null,s
 const chapters=lectures.flatMap(l=>l.chapters);
 const qmap=Object.fromEntries(questions.map(q=>[q.id,q]));
 assert.equal(new Set(chapters.map(c=>c.id)).size,chapters.length);
+// All original SVGs are stored as static illustrations. Keep their source counts stable.
+assert.deepEqual(chapters.map(c=>(c.content.match(/<svg\b/g)||[]).length),[12,8,19,25,14,13,13]);
+assert.deepEqual(lectures.map(l=>l.chapters[0].duration),["30 мин","45–55 мин","40–45 мин","30–40 мин","35–45 мин","40–50 мин"]);
+assert.ok(lectures.every(l=>l.chapters[0].content.startsWith("## ")));
+assert.ok(chapters.every(c=>!/<input[^>]+type=["']range/i.test(c.content)));
+
 assert.equal(new Set(questions.map(q=>q.id)).size,questions.length);
 assert.equal(new Set(flashcards.map(c=>c.id)).size,flashcards.length);
 for(const q of questions){assert.ok(chapters.some(c=>c.id===q.chapterId));assert.ok(q.options.some(o=>o.correct));assert.equal(q.options.length,new Set(q.options.map(o=>o.id)).size);}

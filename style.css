@@ -271,7 +271,11 @@ h3 { font-size: 16px; font-weight: 650; letter-spacing: -.016em; line-height: 1.
 .math-block { text-align: center; overflow-x: auto; max-width: 100%; background: var(--surface-alt); border: 1px solid var(--border); border-radius: 9px; padding: 15px; margin: 1em 0; }
 .math-fallback { font-family: var(--font-mono); white-space: break-spaces; color: var(--text-secondary); }
 .diagram { display: grid; justify-items: center; margin: 1.25em 0; padding: 16px; border: 1px solid var(--border); background: var(--surface-alt); border-radius: var(--radius); overflow-x: auto; }
-.diagram svg { display: block; max-width: 100%; height: auto; }
+.diagram svg { display: block; max-width: 100%; height: auto; color: var(--text); }
+.diagram-group { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; align-items: center; }
+.diagram-panel { flex: 1 1 min(100%, 285px); min-width: 0; max-width: 320px; width: 100%; }
+.reading-time { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: 13px; font-weight: 600; margin: 0 0 20px; padding: 7px 10px; background: var(--surface-alt); border: 1px solid var(--border); border-radius: 8px; }
+.reading-time .icon { width: 16px; height: 16px; }
 
 /* Flashcard, quiz and exam primitives. */
 .flashcard { max-width: 760px; width: 100%; margin-inline: auto; min-height: 280px; display: grid; align-content: center; gap: 18px; }
