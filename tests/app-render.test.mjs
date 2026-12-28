@@ -159,7 +159,7 @@ console.log("Application route/action smoke tests passed (stub DOM).");
 // Multiple subjects retain original route IDs, separate drafts and separate history.
 location.hash="#/aa/dashboard";
 assert.match(markup(),/Analysis of Algorithms/);
-assert.match(markup(),/0 \/ 442/);
+assert.match(markup(),/0 \/ 466/);
 assert.doesNotMatch(markup(),/Software Architecture/);
 location.hash="#/aa/library";
 for(const lecture of aaLectures)assert.match(markup(),new RegExp(lecture.chapters[0].id));
@@ -176,7 +176,7 @@ assert.equal(saDeck.order.length,201);
 location.hash="#/aa/flashcards";click("start-deck","all");
 const aaDeck=currentDraft();
 assert.equal(aaDeck.subject,"aa");
-assert.equal(aaDeck.order.length,442);
+assert.equal(aaDeck.order.length,466);
 assert.notEqual(aaDeck.id,saDeck.id);
 assert.ok(aaDeck.order.every(id=>id.startsWith("aa-")));
 location.hash="#/flashcards";click("start-deck","all");
@@ -213,3 +213,40 @@ const aaQuiz=currentDraft();
 assert.equal(aaQuiz.order.length,10);
 assert.ok(aaQuiz.order.every(id=>aaQuestions.find(q=>q.id===id).source==="Practice"));
 console.log("Subject switching, original exam order, independent progress and AA scoring passed.");
+
+// Lecture 9 uses the standard chapter, card and quiz flows, including progress.
+const bookChapter="aa-lecture-9-notes";
+location.hash="#/aa/chapter/aa-lecture-8-notes";
+assert.match(markup(),/aa-lecture-9-notes/);
+location.hash="#/aa/chapter/"+bookChapter;
+assert.match(markup(),/Book Supplement/);
+assert.match(markup(),/Floyd–Warshall/);
+assert.match(markup(),/12–15 минут/);
+click("read",bookChapter);
+assert.equal(state().readChapters[bookChapter].v,true);
+click("start-deck","chapter:"+bookChapter);
+const bookDeck=currentDraft();
+assert.equal(bookDeck.order.length,24);
+assert.ok(bookDeck.order.every(id=>id.startsWith("aa-lecture-9-card-")));
+click("card-flip");
+click("card-rate","3");
+assert.equal(state().ratings[bookDeck.order[0]].v,3);
+location.hash="#/aa/chapter/"+bookChapter;
+click("start-quiz",bookChapter);
+const bookQuiz=currentDraft(),bookPool=aaQuestions.filter(q=>q.chapterId===bookChapter);
+assert.equal(bookQuiz.order.length,12);
+assert.deepEqual(bookQuiz.order,bookPool.map(q=>q.id));
+for(const [i,q] of bookPool.entries()){
+  assert.equal(q.source,"Practice");
+  assert.equal(q.options.length,5);
+  assert.ok(q.options.every(o=>o.explanation));
+  for(const option of q.options.filter(o=>o.correct))answer(option.id);
+  assert.match(markup(),/Правильный ответ/);
+  if(i+1<bookPool.length)click("question-next",bookQuiz.id);
+}
+click("question-submit",bookQuiz.id);
+assert.equal(state().quizPass[bookChapter].v,true);
+assert.equal(state().attempts[bookQuiz.id].v.score.correct,12);
+assert.equal(state().attempts[mock.id].v.score.correct,1);
+assert.equal(state().readChapters["lecture-1-notes"].v,true);
+console.log("Lecture 9, chapter cards, quiz feedback and independent progress passed.");

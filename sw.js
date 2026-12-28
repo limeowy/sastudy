@@ -1,7 +1,7 @@
 /* Offline app shell. Network-first keeps course updates from being hidden by old cache. */
-const CACHE="sa-study-shell-v8-subjects";
+const CACHE="sa-study-shell-v9-books";
 const ROOT=new URL("./",self.location.href);
-const SHELL=["./","index.html","style.css?v=8","manifest.json","sw.js","js/app.js?v=8","js/model.js?v=8","js/format.js?v=8","js/sync.js?v=8","js/firebase-config.js","data/lectures.js","data/flashcards.js","data/questions.js","data/materials.js","data/algorithms.js","data/aa-math.js","assets/icon.svg","assets/icon-180.png","assets/icon-192.png","assets/icon-512.png","README.md"];
+const SHELL=["./","index.html","style.css?v=8","manifest.json","sw.js","js/app.js?v=9","js/model.js?v=8","js/format.js?v=8","js/sync.js?v=8","js/firebase-config.js","data/lectures.js","data/flashcards.js","data/questions.js","data/materials.js","data/algorithms.js?v=9","data/aa-books.js","data/aa-math.js","assets/icon.svg","assets/icon-180.png","assets/icon-192.png","assets/icon-512.png","README.md"];
 self.addEventListener("install",event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL.map(path=>new URL(path,ROOT).href))).then(()=>self.skipWaiting()));});
 self.addEventListener("activate",event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith("sa-study-shell-")&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));});
 self.addEventListener("fetch",event=>{

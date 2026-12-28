@@ -5,12 +5,12 @@ import {lectures} from "../data/lectures.js";
 import {questions} from "../data/questions.js";
 import {flashcards} from "../data/flashcards.js";
 const chapters=aaLectures.flatMap(l=>l.chapters);
-assert.equal(aaLectures.length,8);
-assert.equal(aaFlashcards.length,442);
-assert.equal(aaQuestions.length,235);
-assert.equal(chapters.reduce((n,c)=>n+(c.content.match(/~~~svg\n/g)||[]).length,0),62);
+assert.equal(aaLectures.length,9);
+assert.equal(aaFlashcards.length,466);
+assert.equal(aaQuestions.length,247);
+assert.equal(chapters.reduce((n,c)=>n+(c.content.match(/~~~svg\n/g)||[]).length,0),65);
 assert.equal(Object.keys(aaMathML).length,600);
-assert.equal(aaQuestions.filter(q=>q.source==="Practice").length,115);
+assert.equal(aaQuestions.filter(q=>q.source==="Practice").length,127);
 for(const [source,n] of [["Version0",20],["Midterm",20],["Final2025",40],["MockFinal",40]]){
   const bank=aaQuestions.filter(q=>q.source===source);
   assert.equal(bank.length,n);
@@ -30,4 +30,4 @@ for(const q of aaQuestions){
   assert.equal(new Set(q.options.map(o=>o.id)).size,q.options.length);
 }
 for(const c of aaFlashcards)assert.ok(c.question&&c.answer&&chapters.some(ch=>ch.id===c.chapterId));
-console.log("All 8 lectures, 442 original flashcards, 235 questions, exam counts and IDs verified.");
+console.log("All 9 lectures, 466 flashcards, 247 questions, exam counts and IDs verified.");

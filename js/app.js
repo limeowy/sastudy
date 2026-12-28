@@ -2,7 +2,7 @@ import {lectures as saLectures,DEMO_CONTENT} from "../data/lectures.js";
 import {flashcards as saFlashcards} from "../data/flashcards.js";
 import {questions as saQuestions} from "../data/questions.js";
 import {materials as saMaterials} from "../data/materials.js";
-import {aaLectures,aaFlashcards,aaQuestions,aaMaterials} from "../data/algorithms.js";
+import {aaLectures,aaFlashcards,aaQuestions,aaMaterials} from "../data/algorithms.js?v=9";
 import {escapeHTML,formatMarkdown,renderMarkdown,renderTOC,renderInline,safeURL} from "./format.js?v=8";
 import {ProgressStore,FirebaseSync} from "./sync.js?v=8";
 import {readFirebaseConfig,parseFirebaseConfig,saveFirebaseConfig,clearFirebaseConfig} from "./firebase-config.js";
@@ -628,4 +628,4 @@ window.addEventListener("scroll",()=>{
 store.subscribe((_state,origin)=>{applyTheme();if(origin!=="local"){render();}if(store.persistenceError)updateAccountStatus();});
 sync.subscribe(updateAccountStatus);
 applyTheme();onRoute();sync.start();
-if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1"))navigator.serviceWorker.register("./sw.js?v=8").catch(()=>{});
+if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1"))navigator.serviceWorker.register("./sw.js?v=9").catch(()=>{});
